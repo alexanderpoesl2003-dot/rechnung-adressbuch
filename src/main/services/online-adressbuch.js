@@ -26,7 +26,8 @@ const EINWILLIGUNG_TEXT =
     'bei der Suche angezeigt werden, damit sie mich als Rechnungsempfänger übernehmen können. ' +
     'Sichtbar wird der Eintrag erst, nachdem ich den Link in der Bestätigungs-E-Mail geöffnet habe. ' +
     'Ich kann die Einwilligung jederzeit in der App oder über den Link in der E-Mail widerrufen; ' +
-    'der Eintrag wird dann sofort gelöscht.';
+    'der Eintrag wird dann sofort gelöscht. Weitere Informationen: Datenschutzerklärung unter ' +
+    'ap-services-online.de/datenschutz (Abschnitt 8).';
 
 const FEHLERTEXTE = {
     einwilligung_fehlt: 'Ohne Ihre Einwilligung kann kein Eintrag veröffentlicht werden.',
