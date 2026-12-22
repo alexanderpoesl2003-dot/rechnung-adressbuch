@@ -281,3 +281,4 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: #4b5563; }
 .tour-text { margin: 0; font-size: 14px; line-height: 1.5; color: #344054; }
 .tour-aktionen { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
 .tour-abstand { flex: 1; }
+.im-adressbuch { font-size: 12px; color: #027a48; font-weight: 600; }

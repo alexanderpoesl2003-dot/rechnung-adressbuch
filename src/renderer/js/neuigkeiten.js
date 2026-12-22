@@ -35,7 +35,7 @@ const TOUREN = {
     ],
     'online-adressbuch': [
         { titel: 'Neu: Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Im neuen Bereich „Online-Adressbuch“ finden Sie Adressen anderer Nutzer des AP Rechnungstools.' },
-        { titel: 'Adressen suchen', ziel: '#online-suche-formular', route: 'online-adressbuch', text: 'Namen, Firma oder Ort eingeben. Mit „In mein Adressbuch übernehmen“ landet die Adresse als normaler Kunde in Ihrem Adressbuch.' },
+        { titel: 'Adressen suchen', ziel: '#online-suche-formular', route: 'online-adressbuch', text: 'Namen, Firma oder Ort eingeben. Mit „Zu meinem Adressbuch hinzufügen“ speichern Sie die Adresse als normalen Kunden in Ihrem Adressbuch.' },
         { titel: 'Eigene Adresse freigeben', ziel: '#online-eigener-eintrag', route: 'online-adressbuch', text: 'Freiwillig: Geben Sie hier Ihre eigene Adresse frei. Sie wird erst sichtbar, nachdem Sie den Link in der Bestätigungs-E-Mail geöffnet haben, und lässt sich jederzeit löschen.' },
         { titel: 'Direkt in der Rechnung', ziel: '.kunden-auswahl', route: 'invoices?neu=1', text: 'Beim Schreiben einer Rechnung tippen Sie den Namen einfach ins Kundenfeld – Treffer aus dem Online-Adressbuch stehen abgetrennt unter Ihren eigenen Kunden.' }
     ]

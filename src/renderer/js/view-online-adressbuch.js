@@ -12,6 +12,17 @@ function onlineTrefferZeile(t) {
     return { name: t.name, ansprechpartner: t.vorname || '', adresse, kontakt: [t.email, t.telefon].filter(Boolean).join(' · ') };
 }
 
+// Gleiche Regel wie uebernehmen() im Hauptprozess: gleiche E-Mail oder gleicher Name + PLZ.
+function kundeZuTreffer(kunden, t) {
+    const email = String(t.email || '').toLowerCase();
+    return kunden.find((k) => (email && String(k.kontakt || '').toLowerCase().includes(email))
+        || (k.nachname_firma === t.name && (k.plz || '') === (t.plz || ''))) || null;
+}
+
+function imAdressbuchHtml(kunde, text) {
+    return `<span class="im-adressbuch">✓ ${text} als <a href="#/customers?id=${kunde.id}">${escapeHtml(kunde.kundennummer)}</a></span>`;
+}
+
 async function renderOnlineAdressbuch(container) {
     container.innerHTML = '';
     container.appendChild(el(`
@@ -19,7 +30,7 @@ async function renderOnlineAdressbuch(container) {
             <div class="view-kopf"><h1>Online-Adressbuch</h1></div>
             <p class="hinweis-text">
                 Im Online-Adressbuch finden Sie Adressen anderer Nutzer des AP Rechnungstools, die ihre Kontaktdaten
-                ausdrücklich freigegeben haben. Gefundene Adressen übernehmen Sie mit einem Klick in Ihr eigenes Adressbuch.
+                ausdrücklich freigegeben haben. Mit „Zu meinem Adressbuch hinzufügen“ speichern Sie eine gefundene Adresse als Kunde in Ihrem eigenen Adressbuch.
                 Die Verbindung zum Server ist verschlüsselt (HTTPS).
             </p>
 
@@ -49,7 +60,10 @@ async function renderOnlineAdressbuch(container) {
         }
         trefferBox.innerHTML = '<div class="hinweis-text">Suche läuft…</div>';
         try {
-            const { treffer } = await window.api.onlineAdressbuch.suche(q);
+            const [{ treffer }, eigeneKunden] = await Promise.all([
+                window.api.onlineAdressbuch.suche(q),
+                window.api.customers.list()
+            ]);
             trefferBox.innerHTML = '';
             if (!treffer.length) {
                 trefferBox.innerHTML = '<div class="hinweis-text">Keine Einträge gefunden.</div>';
@@ -57,21 +71,23 @@ async function renderOnlineAdressbuch(container) {
             }
             for (const t of treffer) {
                 const z = onlineTrefferZeile(t);
+                const vorhanden = kundeZuTreffer(eigeneKunden, t);
                 const karte = el(`
                     <div class="karte">
                         <h3>${escapeHtml(z.name)}</h3>
                         ${z.ansprechpartner ? `<div class="karte-zeile">${escapeHtml(z.ansprechpartner)}</div>` : ''}
                         <div class="karte-zeile">${escapeHtml(z.adresse)}</div>
                         <div class="karte-zeile">${escapeHtml(z.kontakt)}</div>
-                        <div class="karte-aktionen"><button class="btn btn-klein btn-primary">In mein Adressbuch übernehmen</button></div>
+                        <div class="karte-aktionen">${vorhanden
+                            ? imAdressbuchHtml(vorhanden, 'Bereits in Ihrem Adressbuch')
+                            : '<button class="btn btn-klein btn-primary">+ Zu meinem Adressbuch hinzufügen</button>'}</div>
                     </div>
                 `);
-                const knopf = karte.querySelector('button');
-                knopf.addEventListener('click', async () => {
+                const knopf = karte.querySelector('.karte-aktionen button');
+                if (knopf) knopf.addEventListener('click', async () => {
                     try {
                         const { kunde, neu } = await window.api.onlineAdressbuch.uebernehmen(t);
-                        knopf.replaceWith(el(`<span class="hinweis-text klein">${neu ? 'Übernommen als' : 'Schon vorhanden als'}
-                            <a href="#/customers?id=${kunde.id}">${escapeHtml(kunde.kundennummer)}</a></span>`));
+                        knopf.replaceWith(el(imAdressbuchHtml(kunde, neu ? 'Hinzugefügt' : 'Bereits in Ihrem Adressbuch')));
                     } catch (err) {
                         showFehler(err.message);
                     }
