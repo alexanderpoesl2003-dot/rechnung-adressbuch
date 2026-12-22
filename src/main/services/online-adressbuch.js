@@ -31,6 +31,7 @@ const EINWILLIGUNG_TEXT =
 const FEHLERTEXTE = {
     einwilligung_fehlt: 'Ohne Ihre Einwilligung kann kein Eintrag veröffentlicht werden.',
     zu_viele_anfragen: 'Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.',
+    mail_fehler: 'Die Bestätigungs-E-Mail konnte gerade nicht versendet werden. Bitte später erneut auf „Speichern“ klicken.',
     nicht_angemeldet: 'Die Verbindung zum Online-Adressbuch muss neu eingerichtet werden. Bitte erneut versuchen.',
     'pflichtfeld:name': 'Bitte Name bzw. Firma angeben.',
     'pflichtfeld:strasse': 'Bitte Straße und Hausnummer angeben.',
