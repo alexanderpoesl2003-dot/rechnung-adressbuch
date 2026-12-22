@@ -263,6 +263,7 @@ async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
                     </label>
                     <label>Kunde
                         <select name="customer_id" required>
+                            <option value=""></option>
                             ${customers.map((k) => `<option value="${k.id}" ${k.id === vorbelegterKunde ? 'selected' : ''}>${escapeHtml(k.kundennummer)} – ${escapeHtml(k.nachname_firma)}</option>`).join('')}
                         </select>
                     </label>
@@ -307,6 +308,7 @@ async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
     `));
 
     const form = container.querySelector('#rechnung-formular');
+    aktiviereKundenAuswahl(form.customer_id, customers);
     const positionenBody = container.querySelector('#positionen-body');
     let aktuelleMwstSaetze = await window.api.mwstSaetze.list(Number(form.sender_profile_id.value));
 

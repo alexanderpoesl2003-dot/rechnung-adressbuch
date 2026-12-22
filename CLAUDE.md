@@ -1,0 +1,64 @@
+# AP Rechnungstool – Arbeitsanleitung für Claude
+
+Diese Datei liest Claude automatisch, sobald in diesem Ordner gearbeitet wird.
+Die Grundregeln unten gelten für **jede** Änderung, auch wenn sie im Auftrag nicht
+ausdrücklich erwähnt werden.
+
+## Projekt in Kürze
+
+- Electron-Desktop-App (Windows/macOS): Hauptprozess `src/main` (Node.js, SQLite über
+  better-sqlite3), Oberfläche `src/renderer` (reines HTML/CSS/JS ohne Framework),
+  Brücke `src/preload/preload.js` (`window.api.*` → IPC-Handler in `src/main/ipc/register.js`).
+- Serverdienste auf dem AP-Server: Lizenz-Aktivierung (`lizenz.ap-services-online.de`) und
+  Online-Adressbuch (`adressbuch.ap-services-online.de`, Projekt `ap-adressbuch`).
+- Oberflächentexte auf Deutsch, Anrede „Sie“.
+
+## Grundregeln
+
+### 1. „Update erfolgreich installiert“ nach jedem Update
+Jede neue Version bekommt beim ersten Start nach dem Update einen Hinweis mit den Neuerungen.
+- `version` in `package.json` erhöhen.
+- In `src/renderer/js/neuigkeiten.js` **oben** in `NEUIGKEITEN` einen Eintrag ergänzen:
+  `{ version, punkte: [...] }`. Kurze, verständliche Sätze aus Sicht des Nutzers – keine
+  Technikbegriffe.
+- Wer mehrere Versionen übersprungen hat, sieht automatisch die Neuerungen aller dazwischen.
+- Ohne Eintrag erscheint kein Hinweis – also nie vergessen.
+
+### 2. Kurze Einweisung bei größeren neuen Funktionen
+Größere Funktion (neuer Bereich, neuer Arbeitsablauf, geänderte Bedienung) → bestehende Nutzer
+bekommen eine Mini-Tour **nur für diese Funktion**:
+- In `TOUREN` eine neue Tour anlegen (2–5 Schritte: `titel`, `text`, optional `route` und
+  `ziel` = CSS-Selektor des hervorgehobenen Elements).
+- Im `NEUIGKEITEN`-Eintrag mit `tour: '<name>'` verknüpfen → Knopf „Kurz zeigen, wie es geht“.
+- Hervorgehobene Elemente brauchen eine stabile `id` oder Klasse; nach Umbauten prüfen, ob
+  die Selektoren noch stimmen.
+
+### 3. Einführung für neue Nutzer aktuell halten
+Neue Hauptbereiche auch in `TOUREN.einfuehrung` ergänzen (Neuinstallation sieht nur diese).
+Die Einführung ist immer überspringbar und unter „Einstellungen → Einführung“ erneut startbar.
+
+### 4. Nutzerdaten sind heilig
+- Nie Daten löschen oder überschreiben, ohne dass der Nutzer es ausdrücklich auslöst.
+- Datenbank-Änderungen nur additiv (`addSpalteFallsFehlt` in `src/main/db.js`), gefahrlos
+  wiederholbar.
+- Bei Sperren (Lizenz, Passwort) nur die Oberfläche sperren, nie Daten verändern.
+
+### 5. Datenschutz und Serververbindungen
+- Verbindungen zu Servern nur über HTTPS (Ausnahme: Testserver auf 127.0.0.1).
+- Personenbezogene Daten nur mit ausdrücklicher, nicht vorangekreuzter Einwilligung an den
+  Server; ohne Nutzung einer Online-Funktion keine Verbindung aufbauen.
+- Keine Zugangsdaten oder privaten Schlüssel im Code (öffentliche Schlüssel sind in Ordnung).
+- Einwilligungstexte versionieren (`EINWILLIGUNG_VERSION` in App **und** Server erhöhen).
+
+### 6. Prüfen vor dem Abschluss
+- Tests: `node --test test/` (Pfade zu den Diensten über `AP_AKTIVIERUNG_PROJEKT` und
+  `AP_ADRESSBUCH_PROJEKT`, siehe Kopf der Testdateien).
+- Neue Funktionen mit Tests abdecken, soweit sie ohne Electron laufen.
+- Oberfläche ansehen: Browser-Vorschau `scripts/web-vorschau/server.js` (Anleitung im
+  Dateikopf) – hat Schalter „Als Neuinstallation“ / „Als Update“ für Einführung und Neuigkeiten.
+- Was nicht getestet wurde (z. B. Windows/macOS, echter Mailversand), ausdrücklich so benennen.
+
+### 7. Dokumentation
+- Funktionsliste in `README.md` ergänzen.
+- Veröffentlichte Funktionsliste auf der AP-Services-Website (`software_daten.py`) nur mit
+  tatsächlich vorhandenen Funktionen pflegen.

@@ -2,6 +2,7 @@ const ROUTES = {
     dashboard: renderDashboard,
     profiles: renderProfiles,
     customers: renderCustomers,
+    'online-adressbuch': renderOnlineAdressbuch,
     artikel: renderArtikel,
     invoices: renderInvoices,
     belege: renderBelege,
@@ -57,5 +58,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     await pruefeLizenzGate();
     await pruefeLoginGate();
     if (!window.location.hash) window.location.hash = '#/dashboard';
-    router();
+    await router();
+    pruefeNeuigkeiten();
 });

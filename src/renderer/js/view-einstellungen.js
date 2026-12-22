@@ -37,11 +37,19 @@ async function renderEinstellungen(container) {
             <p>Aktuelle Version: <strong>${escapeHtml(version)}</strong></p>
             <button class="btn" id="btn-update-check">Jetzt nach Updates suchen</button>
 
+            <h2>Einführung</h2>
+            <p>Die Einführung zeigt Schritt für Schritt die wichtigsten Funktionen. Sie lässt sich jederzeit überspringen.</p>
+            <button class="btn" id="btn-einfuehrung">Einführung erneut ansehen</button>
+            <button class="btn" id="btn-neuigkeiten">Neuigkeiten der letzten Versionen</button>
+
             <div style="margin-top:40px;font-size:12px;color:#98a2b3;">
                 Version ${escapeHtml(version)} · Entwickelt von Alexander Pösl
             </div>
         </div>
     `));
+
+    container.querySelector('#btn-einfuehrung').addEventListener('click', () => starteTour('einfuehrung'));
+    container.querySelector('#btn-neuigkeiten').addEventListener('click', () => zeigeNeuigkeitenDialog(null, false));
 
     container.querySelector('#btn-backup').addEventListener('click', async () => {
         try {

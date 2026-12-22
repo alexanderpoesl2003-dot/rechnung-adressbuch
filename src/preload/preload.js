@@ -95,6 +95,17 @@ contextBridge.exposeInMainWorld('api', {
         einloesen: (schluessel) => invoke('lizenz:einloesen', schluessel),
         aktivieren: () => invoke('lizenz:aktivieren')
     },
+    onlineAdressbuch: {
+        status: () => invoke('onlineAdressbuch:status'),
+        speichern: (daten, einwilligung) => invoke('onlineAdressbuch:speichern', daten, einwilligung),
+        loeschen: () => invoke('onlineAdressbuch:loeschen'),
+        suche: (begriff) => invoke('onlineAdressbuch:suche', begriff),
+        uebernehmen: (treffer) => invoke('onlineAdressbuch:uebernehmen', treffer)
+    },
+    neuigkeiten: {
+        status: () => invoke('neuigkeiten:status'),
+        gesehen: () => invoke('neuigkeiten:gesehen')
+    },
     settings: {
         isPasswordSet: () => invoke('settings:isPasswordSet'),
         setPassword: (passwort) => invoke('settings:setPassword', passwort),

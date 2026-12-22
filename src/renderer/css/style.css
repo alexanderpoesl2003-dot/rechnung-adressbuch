@@ -234,3 +234,50 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: #4b5563; }
     font-size: 13px;
     z-index: 999;
 }
+
+/* --- Online-Adressbuch (ab 0.7.0) --- */
+.hinweis-text { color: #667085; font-size: 13px; line-height: 1.5; }
+.hinweis-text.klein { font-size: 12px; }
+.online-suche-zeile { display: flex; gap: 8px; }
+.online-suche-zeile input { flex: 1; }
+.online-status { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.einwilligung { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 10px; margin-top: 16px;
+    padding: 12px; background: #f8fafc; border: 1px solid #e4e7ec; border-radius: 6px; font-weight: normal !important; line-height: 1.5; }
+.einwilligung input { width: auto !important; margin-top: 3px; }
+.erfolg-banner { background: #027a48 !important; }
+
+/* Kundenfeld mit Vorschlägen */
+.kunden-auswahl { position: relative; }
+.kunden-auswahl-eingabe { width: 100%; }
+.kunden-auswahl-liste { position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 2px); max-height: 340px; overflow-y: auto;
+    background: #fff; border: 1px solid #d0d5dd; border-radius: 6px; box-shadow: 0 8px 24px rgba(16,24,40,.14); }
+.kunden-auswahl-kopf { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #667085;
+    background: #f9fafb; padding: 6px 10px; border-top: 1px solid #eaecf0; position: sticky; top: 0; }
+.kunden-auswahl-kopf:first-child { border-top: 0; }
+.kunden-auswahl-zeile { padding: 7px 10px; cursor: pointer; display: flex; gap: 10px; align-items: baseline; font-size: 13px; font-weight: normal; }
+.kunden-auswahl-zeile span { color: #667085; font-size: 12px; }
+.kunden-auswahl-zeile em { margin-left: auto; color: #2f6feb; font-size: 11px; font-style: normal; }
+.kunden-auswahl-zeile:hover, .kunden-auswahl-zeile.markiert { background: #eef4ff; }
+.kunden-auswahl-leer { padding: 6px 10px; color: #98a2b3; font-size: 12px; font-weight: normal; }
+
+/* Dialoge (Willkommen, Neuigkeiten) */
+.dialog-hintergrund { position: fixed; inset: 0; background: rgba(16,24,40,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.dialog { background: #fff; border-radius: 10px; padding: 24px 26px; width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(16,24,40,.3); }
+.dialog h2 { margin-top: 0; }
+.dialog-aktionen { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.neuigkeiten-liste { padding-left: 20px; line-height: 1.6; font-size: 14px; }
+
+/* Tour */
+.tour-ebene { position: fixed; inset: 0; z-index: 1100; }
+.tour-spot { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(16,24,40,.55); outline: 3px solid #5b8def;
+    transition: all .25s ease; pointer-events: none; }
+.tour-blase { position: fixed; width: 340px; max-width: calc(100vw - 24px); background: #fff; border-radius: 10px; padding: 16px 18px;
+    box-shadow: 0 16px 40px rgba(16,24,40,.35); transition: left .25s ease, top .25s ease; }
+.tour-blase.mittig { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: 420px; }
+.tour-ebene:has(.tour-spot[hidden]) { background: rgba(16,24,40,.55); }
+.tour-fortschritt { font-size: 11px; color: #667085; text-transform: uppercase; letter-spacing: .04em; }
+.tour-titel { margin: 4px 0 6px; font-size: 16px; color: #1c1e21; }
+.tour-text { margin: 0; font-size: 14px; line-height: 1.5; color: #344054; }
+.tour-aktionen { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.tour-abstand { flex: 1; }

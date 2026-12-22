@@ -149,6 +149,7 @@ async function renderBelegFormularSeite(container, typ, typDef, korrekturVonId) 
                     </label>
                     <label>Kunde
                         <select name="customer_id" required>
+                            <option value=""></option>
                             ${customers.map((k) => `<option value="${k.id}" ${k.id === vorbelegterKunde ? 'selected' : ''}>${escapeHtml(k.kundennummer)} – ${escapeHtml(k.nachname_firma)}</option>`).join('')}
                         </select>
                     </label>
@@ -194,6 +195,7 @@ async function renderBelegFormularSeite(container, typ, typDef, korrekturVonId) 
     `));
 
     const form = container.querySelector('#beleg-formular');
+    aktiviereKundenAuswahl(form.customer_id, customers);
     const positionenBody = container.querySelector('#positionen-body');
     let aktuelleMwstSaetze = typDef.zeigtPreise ? await window.api.mwstSaetze.list(Number(form.sender_profile_id.value)) : [];
 

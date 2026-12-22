@@ -26,6 +26,8 @@ const { oeffneVorschauFenster, druckePdf } = require('../pdf-fenster');
 const { getLogosDir } = require('../db');
 const { checkForUpdatesManuell } = require('../updater');
 const textBausteine = require('../models/text-bausteine');
+const onlineAdressbuch = require('../services/online-adressbuch');
+const neuigkeiten = require('../services/neuigkeiten');
 
 // Rendert eine PDF an einen temporären, eindeutig benannten Ort.
 async function renderTempPdf(nummer, renderFn, id) {
@@ -417,6 +419,18 @@ function registerIpcHandlers() {
     handleGeschuetzt('textBausteine:create', (data) => textBausteine.create(data));
     handleGeschuetzt('textBausteine:update', (schluessel, data) => textBausteine.update(schluessel, data));
     handleGeschuetzt('textBausteine:remove', (schluessel) => textBausteine.remove(schluessel));
+
+    // Online-Adressbuch (ab 0.7.0, siehe services/online-adressbuch.js) -
+    // Veröffentlichen nur mit ausdrücklicher Einwilligung (zweites Argument).
+    handle('onlineAdressbuch:status', () => onlineAdressbuch.status());
+    handle('onlineAdressbuch:speichern', (daten, einwilligung) => onlineAdressbuch.speichern(daten, einwilligung));
+    handle('onlineAdressbuch:loeschen', () => onlineAdressbuch.loeschen());
+    handle('onlineAdressbuch:suche', (begriff) => onlineAdressbuch.suche(begriff));
+    handle('onlineAdressbuch:uebernehmen', (treffer) => onlineAdressbuch.uebernehmen(treffer));
+
+    // Einführung und „Neu in dieser Version“ (siehe services/neuigkeiten.js)
+    handle('neuigkeiten:status', () => neuigkeiten.status());
+    handle('neuigkeiten:gesehen', () => neuigkeiten.gesehen());
 
     // Logo-Upload für Absenderprofile
     handle('profiles:chooseLogo', async () => {

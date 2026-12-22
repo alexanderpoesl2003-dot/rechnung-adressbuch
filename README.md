@@ -61,6 +61,16 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   eingebauten PDF-Viewer) sowie ein direkter "Drucken"-Button, der den
   nativen Systemdruckdialog öffnet – kein externes PDF-Programm nötig
 
+- Online-Adressbuch (ab 0.7.0): Adressen anderer Nutzer suchen und ins eigene
+  Adressbuch übernehmen; eigene Adresse freiwillig veröffentlichen (nur mit
+  Einwilligung, sichtbar erst nach Bestätigung per E-Mail, jederzeit löschbar).
+  Verbindung nur über HTTPS zum Dienst `ap-adressbuch` auf dem AP-Server
+- Kundenfeld mit Vorschlägen in Rechnungen und Belegen: eigenes Adressbuch oben,
+  Online-Adressbuch abgetrennt darunter
+- Einführung beim ersten Start (überspringbar, in den Einstellungen erneut
+  startbar) und „Update erfolgreich installiert“ mit den Neuerungen nach jedem
+  Update, bei größeren Funktionen mit kurzer Einweisung (siehe `CLAUDE.md`)
+
 ## Technik
 
 - Electron (Hauptprozess: Node.js, Renderer: reines HTML/CSS/JS ohne Framework)
