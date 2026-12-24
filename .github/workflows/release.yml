@@ -22,9 +22,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            befehl: npm run dist -- --publish always -c.publish.releaseType=draft
+            befehl: npm run dist -- --publish always
           - os: macos-latest
-            befehl: npm run dist:mac -- --publish always -c.publish.releaseType=draft
+            befehl: npm run dist:mac -- --publish always
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +49,8 @@ jobs:
       - name: Bauen und als Release-Entwurf hochladen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Immer nur als Entwurf hochladen (überschreibt releaseType aus package.json)
+          EP_DRAFT: 'true'
           # Kein Zertifikat vorhanden - unsigniert bauen (wie bisher)
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.befehl }}

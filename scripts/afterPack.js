@@ -92,10 +92,13 @@ function ermittleAppNodeModulesVerzeichnis(context) {
 // Liefert alle production-dependency-Verzeichnisse relativ zu node_modules/,
 // inklusive verschachtelter Kopien (z.B. "call-bind/node_modules/call-bind-apply-helpers").
 function ermittleProductionPfade(projectRoot) {
-    const ausgabe = execFileSync(
-        'npm', ['ls', '--omit=dev', '--all', '--parseable'],
-        { cwd: projectRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 20 }
-    );
+    // npm über node selbst starten (npm_execpath ist beim Aufruf über
+    // „npm run …“ gesetzt) - unter Windows gibt es „npm“ nur als npm.cmd.
+    const argumente = ['ls', '--omit=dev', '--all', '--parseable'];
+    const optionen = { cwd: projectRoot, encoding: 'utf8', maxBuffer: 1024 * 1024 * 20 };
+    const ausgabe = process.env.npm_execpath
+        ? execFileSync(process.execPath, [process.env.npm_execpath, ...argumente], optionen)
+        : execFileSync('npm', argumente, { ...optionen, shell: process.platform === 'win32' });
     const nodeModulesPrefix = path.join(projectRoot, 'node_modules') + path.sep;
     return ausgabe
         .split('\n')
