@@ -102,6 +102,9 @@ contextBridge.exposeInMainWorld('api', {
         suche: (begriff) => invoke('onlineAdressbuch:suche', begriff),
         uebernehmen: (treffer) => invoke('onlineAdressbuch:uebernehmen', treffer)
     },
+    einheiten: {
+        list: () => invoke('einheiten:list')
+    },
     kontakt: {
         daten: () => invoke('kontakt:daten'),
         oeffnen: (art) => invoke('kontakt:oeffnen', art)

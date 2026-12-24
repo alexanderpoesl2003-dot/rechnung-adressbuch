@@ -248,10 +248,11 @@ async function renderInvoices(container, params) {
 // bleiben Rechnungsdatum, Leistungsdatum und Rechnungsnummer aus der Vorlage
 // erhalten.
 async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
-    const [profiles, customers, textBausteine] = await Promise.all([
+    const [profiles, customers, textBausteine, einheitenListe] = await Promise.all([
         window.api.profiles.list(),
         window.api.customers.list(),
-        window.api.invoices.listTextBausteine()
+        window.api.invoices.listTextBausteine(),
+        window.api.einheiten.list()
     ]);
 
     const istBearbeiten = Boolean(bearbeitenId);
@@ -293,7 +294,7 @@ async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
                 <h3>Positionen</h3>
                 <table class="tabelle" id="positionen-tabelle">
                     <thead>
-                        <tr><th>Art.-Nr.</th><th>Bezeichnung</th><th>Menge</th><th>EP netto</th><th>MwSt</th><th>Zeilensumme</th><th></th></tr>
+                        <tr><th>Art.-Nr.</th><th>Bezeichnung</th><th>Menge</th><th>Einheit</th><th>EP netto</th><th>MwSt</th><th>Zeilensumme</th><th></th></tr>
                     </thead>
                     <tbody id="positionen-body"></tbody>
                 </table>
@@ -333,6 +334,7 @@ async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
                 <td><input name="artikel_nr" size="6" value="${escapeHtml(v.artikel_nr || '')}" /></td>
                 <td><input name="bezeichnung" required value="${escapeHtml(v.bezeichnung || '')}" /></td>
                 <td><input name="menge" type="number" step="0.01" value="${v.menge != null ? v.menge : 1}" required /></td>
+                <td><select name="einheit" class="einheit-auswahl">${baueEinheitenOptionsHtml(einheitenListe, v.einheit)}</select></td>
                 <td><input name="einzelpreis_netto" type="number" step="0.01" value="${v.einzelpreis_netto != null ? v.einzelpreis_netto : 0}" required /></td>
                 <td>
                     <select name="mwst_satz">${baueMwstOptionsHtml(aktuelleMwstSaetze, v.mwst_satz != null ? v.mwst_satz : (aktuelleMwstSaetze[0] ? aktuelleMwstSaetze[0].satz : 19))}</select>
@@ -389,6 +391,7 @@ async function renderRechnungFormularSeite(container, vorlage, bearbeitenId) {
             artikel_nr: zeile.querySelector('[name="artikel_nr"]').value,
             bezeichnung: zeile.querySelector('[name="bezeichnung"]').value,
             menge: zeile.querySelector('[name="menge"]').value,
+            einheit: zeile.querySelector('[name="einheit"]').value,
             einzelpreis_netto: zeile.querySelector('[name="einzelpreis_netto"]').value,
             mwst_satz: zeile.querySelector('[name="mwst_satz"]').value
         }));

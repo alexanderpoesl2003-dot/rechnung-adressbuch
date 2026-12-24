@@ -1,15 +1,19 @@
 const { getDb } = require('../db');
+const einheiten = require('./einheiten');
+
+// Mengeneinheit liegt in eigener Tabelle (ab 0.8.0); ohne Eintrag: Stück
+const mitEinheit = (a) => (a ? { ...a, einheit: einheiten.fuerArtikel(a.id) || einheiten.STANDARD } : a);
 
 function list() {
-    return getDb().prepare('SELECT * FROM artikel ORDER BY artikel_nr').all();
+    return getDb().prepare('SELECT * FROM artikel ORDER BY artikel_nr').all().map(mitEinheit);
 }
 
 function get(id) {
-    return getDb().prepare('SELECT * FROM artikel WHERE id = ?').get(id);
+    return mitEinheit(getDb().prepare('SELECT * FROM artikel WHERE id = ?').get(id));
 }
 
 function findByNr(artikelNr) {
-    return getDb().prepare('SELECT * FROM artikel WHERE artikel_nr = ?').get(artikelNr);
+    return mitEinheit(getDb().prepare('SELECT * FROM artikel WHERE artikel_nr = ?').get(artikelNr));
 }
 
 function create(data) {
@@ -20,6 +24,7 @@ function create(data) {
             (@artikel_nr, @bezeichnung, @verkaufspreis_netto, @einkaufspreis_netto, @mwst_satz, @warenbestand, @mindestmenge)
     `);
     const info = stmt.run(normalize(data));
+    if (data.einheit) einheiten.setzeFuerArtikel(info.lastInsertRowid, data.einheit);
     return get(info.lastInsertRowid);
 }
 
@@ -36,6 +41,7 @@ function update(id, data) {
         WHERE id = @id
     `);
     stmt.run({ ...normalize(data), id });
+    if (data.einheit) einheiten.setzeFuerArtikel(id, data.einheit);
     return get(id);
 }
 

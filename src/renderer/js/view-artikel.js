@@ -65,7 +65,8 @@ async function renderArtikel(container, params) {
     container.querySelector('#btn-neuer-artikel').addEventListener('click', () => { window.location.hash = '#/artikel?neu=1'; });
 }
 
-function renderArtikelFormularSeite(container, artikel) {
+async function renderArtikelFormularSeite(container, artikel) {
+    const einheitenListe = await window.api.einheiten.list();
     const a = artikel || {
         artikel_nr: '', bezeichnung: '', verkaufspreis_netto: 0, einkaufspreis_netto: '',
         mwst_satz: 19, warenbestand: '', mindestmenge: ''
@@ -89,6 +90,9 @@ function renderArtikelFormularSeite(container, artikel) {
                             <option value="19" ${Number(a.mwst_satz) === 19 ? 'selected' : ''}>19%</option>
                             <option value="7" ${Number(a.mwst_satz) === 7 ? 'selected' : ''}>7%</option>
                         </select>
+                    </label>
+                    <label>Mengeneinheit
+                        <select name="einheit">${baueEinheitenOptionsHtml(einheitenListe, a.einheit)}</select>
                     </label>
                     <label>Warenbestand <input name="warenbestand" type="number" step="1" value="${a.warenbestand ?? ''}" /></label>
                     <label>Mindestmenge <input name="mindestmenge" type="number" step="1" value="${a.mindestmenge ?? ''}" /></label>

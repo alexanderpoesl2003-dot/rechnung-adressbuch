@@ -441,6 +441,7 @@ function registerIpcHandlers() {
 
     // E-Rechnung (ab 0.8.0). Rechnungen werden dabei nur gelesen - auch ältere,
     // abgeschlossene Rechnungen lassen sich so nachträglich als E-Rechnung ausgeben.
+    handle('einheiten:list', () => require('../models/einheiten').EINHEITEN);
     handle('eRechnung:pruefen', (id, format) => eRechnung.pruefen(id, format));
     handle('eRechnung:exportieren', async (id, format) => {
         const invoice = invoices.get(id);

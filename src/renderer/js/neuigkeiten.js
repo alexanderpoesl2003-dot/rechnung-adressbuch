@@ -13,6 +13,7 @@ const NEUIGKEITEN = [
             'Auch ältere Rechnungen lassen sich nachträglich als E-Rechnung ausgeben – einzeln oder alle eines Zeitraums auf einmal. Ihre Rechnungen bleiben dabei unverändert.',
             'Im Absenderprofil einschalten, dann werden PDF-Export und E-Mail-Versand automatisch zur E-Rechnung.',
             'Empfangene E-Rechnungen (XML oder PDF) lassen sich jetzt im Programm lesbar anzeigen.',
+            'Neu: Mengeneinheit je Position (z. B. kg, Stunde, Liter, Pauschale) – auch im Artikel hinterlegbar. Ältere Rechnungen bleiben unverändert.',
             'Neu in den Einstellungen: „Entwickler kontaktieren“ – per E-Mail, Telefon oder WhatsApp.'
         ],
         tour: 'e-rechnung'
@@ -56,6 +57,7 @@ const TOUREN = {
         { titel: 'Neu: E-Rechnung', ziel: '.e-rechnung-knopf', route: 'invoices', text: 'Bei jeder Rechnung finden Sie jetzt „E-Rechnung“. Dort sehen Sie, ob alle Angaben vollständig sind, und speichern die Rechnung als ZUGFeRD-PDF oder XRechnung – auch ältere Rechnungen. Der Inhalt bleibt dabei unverändert.' },
         { titel: 'Viele Rechnungen auf einmal', ziel: '#btn-e-sammel', route: 'invoices', text: 'Hier erstellen Sie für alle Rechnungen eines Zeitraums auf einmal E-Rechnungen in einem Ordner.' },
         { titel: 'Empfangene E-Rechnungen', ziel: '#btn-e-empfangen', route: 'invoices', text: 'Hat Ihnen jemand eine E-Rechnung geschickt (XML oder PDF)? Hier öffnen Sie sie und sehen sie wie eine normale Rechnung.' },
+        { titel: 'Mengeneinheit', ziel: '#positionen-tabelle', route: 'invoices?neu=1', text: 'Bei jeder Position wählen Sie jetzt die Einheit – Stück, kg, Stunde, Liter, Pauschale und mehr. Sie erscheint auf der Rechnung und in der E-Rechnung. Im Artikel hinterlegt, wird sie automatisch übernommen.' },
         { titel: 'Automatisch als E-Rechnung', ziel: '.nav-link[data-route="profiles"]', route: 'profiles', text: 'Im Absenderprofil unter „E-Rechnung“ einschalten: Dann ist jede exportierte oder per E-Mail versendete Rechnung automatisch eine E-Rechnung. Dort stellen Sie auch das Zahlungsziel ein.' }
     ],
     'online-adressbuch': [

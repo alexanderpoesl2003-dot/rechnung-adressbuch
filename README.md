@@ -77,9 +77,13 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   verändert (eigene Tabellen `e_rechnung_profile`/`e_rechnung_kunden` für
   Zahlungsziel, Befreiungsgrund, Leitweg-ID). Vor dem Erstellen prüft die App
   alle Pflichtangaben und nennt, wo etwas fehlt. Optional je Absenderprofil:
-  PDF-Export und E-Mail-Versand automatisch als ZUGFeRD-PDF. Mengeneinheit ist
-  derzeit immer „Stück“ (C62). Geprüft mit Mustang/KoSIT-Regeln und veraPDF
+  PDF-Export und E-Mail-Versand automatisch als ZUGFeRD-PDF. Geprüft mit
+  Mustang/KoSIT-Regeln und veraPDF
   (siehe `test/e-rechnung.test.js`)
+- Mengeneinheit je Position und je Artikel (ab 0.8.0, UN/ECE-Codes, Liste in
+  `src/main/models/einheiten.js`), gespeichert in eigenen Tabellen
+  `invoice_position_einheiten`/`artikel_einheiten`. Ältere Rechnungen haben
+  keine Einheit (PDF unverändert, E-Rechnung mit „Stück“)
 - Empfangene E-Rechnungen anzeigen: XRechnung/ZUGFeRD als XML (CII oder UBL)
   oder als PDF mit eingebetteter XML-Datei, lesbar wie eine normale Rechnung
 - „Entwickler kontaktieren“ in den Einstellungen (E-Mail, Telefon, WhatsApp;

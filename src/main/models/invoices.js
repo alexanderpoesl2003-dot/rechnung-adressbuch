@@ -1,5 +1,6 @@
 const { getDb } = require('../db');
 const profiles = require('./profiles');
+const einheiten = require('./einheiten');
 
 // Fachliche Zustände einer Rechnung (siehe Auftrag "Rechnungslogik,
 // Finalisierung und Nachvollziehbarkeit"): ein Entwurf ist vollständig
@@ -44,9 +45,12 @@ function get(id) {
     `).get(id);
     if (!invoice) return null;
 
+    // Mengeneinheit aus eigener Tabelle (ab 0.8.0); ältere Rechnungen: null
+    const einheitJePosition = einheiten.fuerRechnung(id);
     invoice.positionen = getDb()
         .prepare('SELECT * FROM invoice_positions WHERE invoice_id = ? ORDER BY position')
-        .all(id);
+        .all(id)
+        .map((p) => ({ ...p, einheit: einheitJePosition.get(p.position) || null }));
     invoice.summen = calculateTotals(invoice.positionen);
     invoice.textBausteine = getDb()
         .prepare(`
@@ -161,6 +165,7 @@ function create(data) {
             });
         });
 
+        einheiten.setzeFuerRechnung(invoiceId, positionen.map((pos) => pos.einheit), db);
         setTextBausteine(invoiceId, data.textBausteineSchluessel);
 
         return invoiceId;
@@ -247,6 +252,7 @@ function update(id, data) {
             });
         });
 
+        einheiten.setzeFuerRechnung(id, positionen.map((pos) => pos.einheit), db);
         setTextBausteine(id, data.textBausteineSchluessel);
         logHistory(id, 'UPDATED', null, db);
     });

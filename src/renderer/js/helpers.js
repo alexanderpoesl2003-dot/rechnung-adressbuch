@@ -42,11 +42,19 @@ function aktiviereArtikelAutofill(zeile, aktualisiereSummenFn) {
             zeile.querySelector('[name="bezeichnung"]').value = artikel.bezeichnung;
             zeile.querySelector('[name="einzelpreis_netto"]').value = artikel.verkaufspreis_netto;
             setzeMwstWertOderErgaenze(zeile.querySelector('[name="mwst_satz"]'), artikel.mwst_satz);
+            const einheitFeld = zeile.querySelector('[name="einheit"]');
+            if (einheitFeld && artikel.einheit) einheitFeld.value = artikel.einheit;
             aktualisiereSummenFn();
         } catch (err) {
             // Unbekannte Artikel-Nr. oder Nachschlage-Fehler - Zeile bleibt unverändert
         }
     });
+}
+
+// <option>-Elemente für die Mengeneinheit (Code nach UN/ECE, Anzeige: Name)
+function baueEinheitenOptionsHtml(einheiten, ausgewaehlt) {
+    const wert = ausgewaehlt || 'C62';
+    return einheiten.map((e) => `<option value="${escapeHtml(e.code)}" ${e.code === wert ? 'selected' : ''}>${escapeHtml(e.name)}</option>`).join('');
 }
 
 // Baut die <option>-Elemente für ein MwSt-Auswahlfeld aus den Sätzen eines

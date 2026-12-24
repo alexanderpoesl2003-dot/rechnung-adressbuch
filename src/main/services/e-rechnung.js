@@ -10,8 +10,8 @@
 // mit genau dem Inhalt, den sie schon haben.
 //
 // Wie beim PDF werden Absender- und Kundendaten in ihrem aktuellen Stand
-// verwendet. Mengeneinheiten kennt das Programm (noch) nicht; alle Positionen
-// werden mit der Einheit "C62" (Stück/Einheit) übertragen.
+// verwendet. Mengeneinheiten gibt es ab 0.8.0 (models/einheiten.js); ältere
+// Rechnungen ohne gespeicherte Einheit werden mit "C62" (Stück) übertragen.
 const profiles = require('../models/profiles');
 const customers = require('../models/customers');
 const invoices = require('../models/invoices');
@@ -29,7 +29,6 @@ const FORMATE = {
     }
 };
 const PEPPOL_PROZESS = 'urn:fdc:peppol.eu:2017:poacc:billing:01.0';
-const EINHEIT = 'C62';
 
 const runden = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const betrag = (n) => runden(n).toFixed(2);
@@ -79,6 +78,8 @@ function sammeln(invoiceId) {
         return {
             nr: p.position,
             artikelNr: p.artikel_nr || '',
+            einheit: p.einheit || 'C62',
+            ohneEinheit: !p.einheit,
             bezeichnung: p.bezeichnung,
             menge: Number(p.menge) || 0,
             preis: Number(p.einzelpreis_netto) || 0,
@@ -169,7 +170,9 @@ function pruefenDaten(d, format) {
     } else if (leer(d.profil.iban)) {
         hinweise.push('Im Absenderprofil ist keine IBAN hinterlegt – die E-Rechnung enthält dann keine Bankverbindung.');
     }
-    hinweise.push('Alle Positionen werden mit der Mengeneinheit „Stück“ übertragen.');
+    if (d.positionen.some((p) => p.ohneEinheit)) {
+        hinweise.push('Diese Rechnung stammt aus einer älteren Version ohne Mengeneinheiten – die Positionen werden mit der Einheit „Stück“ übertragen.');
+    }
     return { ok: fehler.length === 0, fehler, hinweise };
 }
 
@@ -211,7 +214,7 @@ function erzeugeXml(invoiceId, format = 'zugferd') {
         `<ram:Name>${xml(p.bezeichnung)}</ram:Name></ram:SpecifiedTradeProduct>` +
         '<ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice>' +
         `<ram:ChargeAmount>${zahl(p.preis)}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>` +
-        `<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${EINHEIT}">${zahl(p.menge)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>` +
+        `<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${xml(p.einheit)}">${zahl(p.menge)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>` +
         '<ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode>' +
         `<ram:CategoryCode>${p.kategorie}</ram:CategoryCode><ram:RateApplicablePercent>${zahl(p.satz, 2)}</ram:RateApplicablePercent></ram:ApplicableTradeTax>` +
         `<ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${betrag(p.netto)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>` +

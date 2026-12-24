@@ -111,6 +111,33 @@ test('ZUGFeRD-PDF enthält die Rechnungsdaten und lässt sich wieder lesen', asy
     assert.ok(r.notizen.some((n) => n.includes('Danke & bis bald <3')));
 });
 
+test('Mengeneinheiten: neue Rechnungen mit Einheit, ältere als Stück', async () => {
+    const r = invoices.create({
+        sender_profile_id: profil.id, customer_id: kunde.id, rechnungsdatum: '2026-12-23',
+        positionen: [
+            { bezeichnung: 'Rindfleisch', menge: 12.5, einheit: 'KGM', einzelpreis_netto: 18, mwst_satz: 7 },
+            { bezeichnung: 'Arbeitszeit', menge: 2, einheit: 'HUR', einzelpreis_netto: 45, mwst_satz: 19 },
+            { bezeichnung: 'Kiste', menge: 1, einzelpreis_netto: 5, mwst_satz: 19 }
+        ]
+    });
+    assert.deepStrictEqual(invoices.get(r.id).positionen.map((p) => p.einheit), ['KGM', 'HUR', 'C62']);
+    const xml = eRechnung.erzeugeXml(r.id, 'zugferd');
+    assert.match(xml, /unitCode="KGM">12\.5</);
+    assert.match(xml, /unitCode="HUR">2</);
+    assert.deepStrictEqual(eRechnung.pruefen(r.id, 'zugferd').hinweise.filter((h) => h.includes('Einheit')), []);
+    await renderInvoicePdf(r.id, datei('einheiten.pdf'), { eRechnung: true });
+    const gelesen = await lesen(fs.readFileSync(datei('einheiten.pdf')), 'einheiten.pdf');
+    assert.deepStrictEqual(gelesen.positionen.map((p) => p.einheit), ['kg', 'Std.', 'Stück']);
+    assert.throws(() => invoices.create({ sender_profile_id: profil.id, customer_id: kunde.id, rechnungsdatum: '2026-12-23',
+        positionen: [{ bezeichnung: 'X', menge: 1, einheit: 'QUATSCH', einzelpreis_netto: 1, mwst_satz: 19 }] }), /Mengeneinheit/);
+
+    // Rechnung aus einer älteren Version: keine gespeicherten Einheiten
+    getDb().prepare('DELETE FROM invoice_position_einheiten WHERE invoice_id = ?').run(r.id);
+    assert.deepStrictEqual(invoices.get(r.id).positionen.map((p) => p.einheit), [null, null, null]);
+    assert.match(eRechnung.erzeugeXml(r.id, 'zugferd'), /unitCode="C62">12\.5</);
+    assert.ok(eRechnung.pruefen(r.id, 'zugferd').hinweise.some((h) => h.includes('älteren Version')));
+});
+
 test('Normale PDF wird als „keine E-Rechnung“ erkannt', async () => {
     await renderInvoicePdf(rechnung.id, datei('normal.pdf'), { eRechnung: false });
     await assert.rejects(lesen(fs.readFileSync(datei('normal.pdf')), 'normal.pdf'), /keine E-Rechnung/);

@@ -212,3 +212,19 @@ CREATE TABLE IF NOT EXISTS e_rechnung_kunden (
     leitweg_id   TEXT,
     email        TEXT
 );
+
+-- Mengeneinheiten (ab 0.8.0) als UN/ECE-Code (z. B. KGM = kg, HUR = Stunde).
+-- Eigene Tabellen: Positionen und Artikel bleiben unverändert. Einheiten gibt
+-- es nur für Rechnungen, die ab 0.8.0 angelegt oder als Entwurf gespeichert
+-- werden; ältere Rechnungen haben keinen Eintrag und gelten als „Stück“.
+CREATE TABLE IF NOT EXISTS invoice_position_einheiten (
+    invoice_id  INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    einheit     TEXT NOT NULL,
+    PRIMARY KEY (invoice_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS artikel_einheiten (
+    artikel_id  INTEGER PRIMARY KEY REFERENCES artikel(id) ON DELETE CASCADE,
+    einheit     TEXT NOT NULL
+);

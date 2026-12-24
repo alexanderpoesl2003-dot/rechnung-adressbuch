@@ -1,4 +1,7 @@
 const fs = require('fs');
+const { EINHEITEN } = require('../models/einheiten');
+
+const EINHEIT_KURZ = new Map(EINHEITEN.map((e) => [e.code, e.kurz]));
 
 const PAGE_MARGIN = 50;
 const EUR = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -95,17 +98,33 @@ const COLS = {
     gesamt: { x: PAGE_MARGIN + 390, width: 65 }
 };
 
+// Mit Mengeneinheiten (Rechnungen ab 0.8.0) wird die Mengenspalte breiter und
+// zeigt z. B. „12,5 kg“. Ohne Einheiten (ältere Rechnungen, andere Belege)
+// bleibt das Layout exakt wie bisher.
+const COLS_MIT_EINHEIT = {
+    ...COLS,
+    bezeichnung: { x: PAGE_MARGIN + 60, width: 155 },
+    menge: { x: PAGE_MARGIN + 215, width: 65 }
+};
+
+function mengeText(pos) {
+    if (!pos.einheit) return String(pos.menge);
+    const menge = String(pos.menge).replace('.', ',');
+    return `${menge} ${EINHEIT_KURZ.get(pos.einheit) || pos.einheit}`;
+}
+
 // zeigtPreise=false blendet EP/MwSt/Gesamt aus (z.B. für Lieferscheine).
 function drawPositionstabelle(doc, positionen, zeigtPreise = true) {
+    const spalten = positionen.some((p) => p.einheit) ? COLS_MIT_EINHEIT : COLS;
     const startY = doc.y;
     doc.font('Helvetica-Bold').fontSize(9);
-    doc.text('Art.-Nr.', COLS.artikel.x, startY, { width: COLS.artikel.width });
-    doc.text('Bezeichnung', COLS.bezeichnung.x, startY, { width: COLS.bezeichnung.width });
-    doc.text('Menge', COLS.menge.x, startY, { width: COLS.menge.width, align: 'right' });
+    doc.text('Art.-Nr.', spalten.artikel.x, startY, { width: spalten.artikel.width });
+    doc.text('Bezeichnung', spalten.bezeichnung.x, startY, { width: spalten.bezeichnung.width });
+    doc.text('Menge', spalten.menge.x, startY, { width: spalten.menge.width, align: 'right' });
     if (zeigtPreise) {
-        doc.text('EP netto', COLS.ep.x, startY, { width: COLS.ep.width, align: 'right' });
-        doc.text('MwSt', COLS.mwst.x, startY, { width: COLS.mwst.width, align: 'right' });
-        doc.text('Gesamt', COLS.gesamt.x, startY, { width: COLS.gesamt.width, align: 'right' });
+        doc.text('EP netto', spalten.ep.x, startY, { width: spalten.ep.width, align: 'right' });
+        doc.text('MwSt', spalten.mwst.x, startY, { width: spalten.mwst.width, align: 'right' });
+        doc.text('Gesamt', spalten.gesamt.x, startY, { width: spalten.gesamt.width, align: 'right' });
     }
 
     let y = startY + 15;
@@ -114,14 +133,14 @@ function drawPositionstabelle(doc, positionen, zeigtPreise = true) {
 
     doc.font('Helvetica').fontSize(9);
     for (const pos of positionen) {
-        doc.text(pos.artikel_nr || '', COLS.artikel.x, y, { width: COLS.artikel.width });
-        doc.text(pos.bezeichnung, COLS.bezeichnung.x, y, { width: COLS.bezeichnung.width });
-        doc.text(String(pos.menge), COLS.menge.x, y, { width: COLS.menge.width, align: 'right' });
+        doc.text(pos.artikel_nr || '', spalten.artikel.x, y, { width: spalten.artikel.width });
+        doc.text(pos.bezeichnung, spalten.bezeichnung.x, y, { width: spalten.bezeichnung.width });
+        doc.text(mengeText(pos), spalten.menge.x, y, { width: spalten.menge.width, align: 'right' });
         if (zeigtPreise) {
             const zeilenGesamt = pos.menge * pos.einzelpreis_netto;
-            doc.text(formatEur(pos.einzelpreis_netto), COLS.ep.x, y, { width: COLS.ep.width, align: 'right' });
-            doc.text(`${formatSatz(pos.mwst_satz)}%`, COLS.mwst.x, y, { width: COLS.mwst.width, align: 'right' });
-            doc.text(formatEur(zeilenGesamt), COLS.gesamt.x, y, { width: COLS.gesamt.width, align: 'right' });
+            doc.text(formatEur(pos.einzelpreis_netto), spalten.ep.x, y, { width: spalten.ep.width, align: 'right' });
+            doc.text(`${formatSatz(pos.mwst_satz)}%`, spalten.mwst.x, y, { width: spalten.mwst.width, align: 'right' });
+            doc.text(formatEur(zeilenGesamt), spalten.gesamt.x, y, { width: spalten.gesamt.width, align: 'right' });
         }
         y += 15;
     }
