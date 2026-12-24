@@ -7,6 +7,16 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.9.0',
+        tour: 'chat',
+        punkte: [
+            'Neu: Chat – schreiben Sie dem Support direkt aus der App. Die Antwort kommt hier im Chat an.',
+            'In der Vollversion: Chat mit anderen Nutzern des AP Rechnungstools. Rechnungen schicken Sie dort direkt als E-Rechnung – Ende-zu-Ende verschlüsselt. Einschalten unter Einstellungen → Chat.',
+            'Neu: ein kurzer, verständlicher Datenschutzhinweis. Er erscheint einmal und lässt sich unter Einstellungen → Datenschutz jederzeit wieder ansehen.',
+            'Die E-Rechnung ist jetzt Teil der Vollversion. Im Testzeitraum können Sie weiterhin alles andere ausprobieren.'
+        ]
+    },
+    {
         version: '0.8.2',
         punkte: [
             'Die Testmail enthält jetzt eine Muster-Rechnung mit genau den Anhängen, die Sie unter „E-Mail-Versand“ ausgewählt haben – so sehen Sie vorab, was Ihre Kunden bekommen.',
@@ -64,10 +74,11 @@ const TOUREN = {
         { titel: 'Positionen', ziel: '#positionen-tabelle', route: 'invoices?neu=1', text: 'Positionen mit Menge, Preis und MwSt eintragen – die Summen rechnet das Programm automatisch. Gespeichert wird erst mit „Rechnung erstellen“.' },
         { titel: 'E-Rechnung', ziel: '#btn-e-sammel', route: 'invoices', text: 'Rechnungen lassen sich als E-Rechnung (ZUGFeRD-PDF oder XRechnung) speichern – einzeln über „E-Rechnung“ bei der Rechnung oder mehrere auf einmal. Empfangene E-Rechnungen können Sie hier auch öffnen.' },
         { titel: 'Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Hier suchen Sie Adressen anderer Nutzer. Ihre eigene Adresse können Sie freiwillig freigeben, damit andere Sie leichter finden.' },
+        { titel: 'Chat', ziel: '.nav-link[data-route="chat"]', route: 'chat', text: 'Fragen? Schreiben Sie dem Support direkt hier im Chat. In der Vollversion chatten Sie außerdem mit anderen Nutzern und schicken ihnen Rechnungen.' },
         { titel: 'Angebote, Lieferscheine, Mahnungen', ziel: '.nav-link[data-route="belege"]', text: 'Weitere Belegarten und Mahnungen zu offenen Rechnungen finden Sie in der Seitenleiste.' },
         { titel: 'Suche', ziel: '#globale-suche-formular', text: 'Die Suche findet Kunden, Rechnungen und Belege in einem Schritt.' },
         { titel: 'Datensicherung', ziel: '#btn-backup', route: 'einstellungen', text: 'Unter „Einstellungen“ sichern Sie alle Daten in eine Datei, richten automatische Backups, den E-Mail-Versand und einen Passwortschutz ein.' },
-        { titel: 'Fertig!', route: 'dashboard', text: 'Viel Erfolg mit dem AP Rechnungstool. Die Einführung finden Sie jederzeit unter „Einstellungen“ → „Einführung erneut ansehen“. Bei Fragen hilft „Einstellungen“ → „Entwickler kontaktieren“.' }
+        { titel: 'Fertig!', route: 'dashboard', text: 'Viel Erfolg mit dem AP Rechnungstool. Die Einführung finden Sie jederzeit unter „Einstellungen“ → „Einführung erneut ansehen“. Bei Fragen hilft der Support im „Chat“.' }
     ],
     'e-rechnung': [
         { titel: 'Neu: E-Rechnung', ziel: '.e-rechnung-knopf', route: 'invoices', text: 'Bei jeder Rechnung finden Sie jetzt „E-Rechnung“. Dort sehen Sie, ob alle Angaben vollständig sind, und speichern die Rechnung als ZUGFeRD-PDF oder XRechnung – auch ältere Rechnungen. Der Inhalt bleibt dabei unverändert.' },
@@ -75,6 +86,12 @@ const TOUREN = {
         { titel: 'Empfangene E-Rechnungen', ziel: '#btn-e-empfangen', route: 'invoices', text: 'Hat Ihnen jemand eine E-Rechnung geschickt (XML oder PDF)? Hier öffnen Sie sie und sehen sie wie eine normale Rechnung.' },
         { titel: 'Mengeneinheit', ziel: '#positionen-tabelle', route: 'invoices?neu=1', text: 'Bei jeder Position wählen Sie jetzt die Einheit – Stück, kg, Stunde, Liter, Pauschale und mehr. Sie erscheint auf der Rechnung und in der E-Rechnung. Im Artikel hinterlegt, wird sie automatisch übernommen.' },
         { titel: 'Automatisch als E-Rechnung', ziel: '.nav-link[data-route="profiles"]', route: 'profiles', text: 'Im Absenderprofil unter „E-Rechnung“ einschalten: Dann ist jede exportierte oder per E-Mail versendete Rechnung automatisch eine E-Rechnung. Dort stellen Sie auch das Zahlungsziel ein.' }
+    ],
+    chat: [
+        { titel: 'Neu: Chat', ziel: '.nav-link[data-route="chat"]', route: 'chat', text: 'Im neuen Bereich „Chat“ erreichen Sie den Support von AP Services direkt aus der App – die Antwort kommt hier an.' },
+        { titel: 'Support', ziel: '#chat-eintrag-support', route: 'chat', text: 'Vor der ersten Nachricht bestätigen Sie einmal, dass die Nachrichten über Telegram an AP Services weitergeleitet werden. Bitte keine Passwörter oder Bankdaten schicken.' },
+        { titel: 'Chat mit anderen Nutzern', ziel: '#btn-chat-neu', route: 'chat', text: 'In der Vollversion finden Sie hier andere Nutzer und schicken ihnen Nachrichten oder Rechnungen als E-Rechnung – Ende-zu-Ende verschlüsselt.' },
+        { titel: 'Einschalten', ziel: '#einstellungen-chat', route: 'einstellungen?bereich=chat', text: 'Unter „Einstellungen → Chat“ schalten Sie den Chat mit anderen Nutzern ein und legen fest, unter welchem Namen Sie sichtbar sind. Ausschalten jederzeit – Ihr Eintrag wird dann sofort gelöscht.' }
     ],
     'online-adressbuch': [
         { titel: 'Neu: Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Im neuen Bereich „Online-Adressbuch“ finden Sie Adressen anderer Nutzer des AP Rechnungstools.' },

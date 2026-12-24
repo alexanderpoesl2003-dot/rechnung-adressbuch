@@ -6,7 +6,33 @@
 
 // Mehrzeilige Meldungen (z. B. Liste fehlender Angaben) als Dialog statt als
 // kurz eingeblendetes Banner.
+// Hinweis „Nur in der Vollversion“ (E-Rechnung, Chat) mit Weg zum Produktschlüssel
+function zeigeVollversionHinweis(meldung) {
+    const text = String(meldung).replace(/^.*?Nur in der Vollversion:\s*/, '');
+    const d = dialogOeffnen(`
+        <h2>Nur in der Vollversion</h2>
+        <p>${escapeHtml(text)}</p>
+        <div class="dialog-aktionen">
+            <button class="btn" data-aktion="schliessen">Schließen</button>
+            <button class="btn btn-primary" data-aktion="schluessel">Produktschlüssel eingeben</button>
+        </div>`);
+    d.querySelector('[data-aktion="schliessen"]').addEventListener('click', () => d.remove());
+    d.querySelector('[data-aktion="schluessel"]').addEventListener('click', () => {
+        d.remove();
+        window.location.hash = '#/einstellungen?bereich=lizenz';
+    });
+}
+
+// Vor E-Rechnungs-Aktionen: im Testzeitraum gleich den Hinweis zeigen
+async function eRechnungFreigegeben() {
+    if (await window.api.app.vollversion()) return true;
+    zeigeVollversionHinweis('Nur in der Vollversion: Die E-Rechnung (ZUGFeRD und XRechnung) ist in der Vollversion enthalten. ' +
+        'Alles andere können Sie im Testzeitraum ausprobieren – mit einem Produktschlüssel wird die E-Rechnung sofort freigeschaltet.');
+    return false;
+}
+
 function zeigeFehlerOderDialog(meldung) {
+    if (String(meldung).includes('Nur in der Vollversion')) return zeigeVollversionHinweis(meldung);
     if (!String(meldung).includes('\n')) return showFehler(meldung);
     const d = dialogOeffnen(`
         <h2>Bitte Angaben ergänzen</h2>
@@ -29,6 +55,7 @@ function pruefungHtml(pruefung) {
 }
 
 async function zeigeERechnungDialog(rechnung) {
+    if (!(await eRechnungFreigegeben())) return;
     let zugferd;
     let xrechnung;
     try {
@@ -71,7 +98,8 @@ async function zeigeERechnungDialog(rechnung) {
 }
 
 // Ältere Rechnungen nachträglich als E-Rechnung ausgeben (Zeitraum wählbar).
-function zeigeSammelExportDialog() {
+async function zeigeSammelExportDialog() {
+    if (!(await eRechnungFreigegeben())) return;
     const jahr = new Date().getFullYear();
     const d = dialogOeffnen(`
         <h2>Rechnungen als E-Rechnung exportieren</h2>

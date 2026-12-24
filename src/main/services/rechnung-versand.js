@@ -363,9 +363,17 @@ async function rechnungPerEmailSenden(invoiceId, renderInvoicePdfFn) {
 
     // Anhänge nach der Auswahl in den Einstellungen. Fehlen für eine
     // E-Rechnung Pflichtangaben, wird vor dem Versand mit der Liste abgebrochen.
+    const auswahl = getAnhaenge();
+    if ((auswahl.pdf === 'zugferd' || auswahl.xrechnung) && !require('./lizenz').istVollversion()) {
+        return {
+            versendet: false, empfaenger,
+            fehler: 'Nur in der Vollversion: E-Rechnungen (ZUGFeRD/XRechnung) als Anhang sind in der Vollversion enthalten. ' +
+                'Bitte unter Einstellungen → E-Mail-Versand „Normale PDF“ wählen oder einen Produktschlüssel eingeben.'
+        };
+    }
     let anhaenge;
     try {
-        anhaenge = await _anhaengeErzeugen(getAnhaenge(), {
+        anhaenge = await _anhaengeErzeugen(auswahl, {
             dateiname: `Rechnung_${invoice.rechnungsnummer}`,
             pdf: (pfad, optionen) => renderInvoicePdfFn(invoiceId, pfad, optionen),
             xrechnung: () => eRechnung.erzeugeXml(invoiceId, 'xrechnung')

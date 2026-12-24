@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, MenuItem } = require('electron');
+const { app, BrowserWindow, Menu, MenuItem, Notification } = require('electron');
 const path = require('path');
 const { initDatabase } = require('./db');
 const { registerIpcHandlers } = require('./ipc/register');
@@ -6,6 +6,7 @@ const { checkForUpdates } = require('./updater');
 const { migriereSmtpPasswortFallsNoetig } = require('./services/rechnung-versand');
 const { autoBackupFallsFaelligAusfuehren } = require('./services/auto-backup');
 const { hintergrundAbgleich } = require('./services/lizenz');
+const chat = require('./services/chat');
 
 let mainWindow = null;
 
@@ -68,6 +69,37 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 }
 
+// Chat (ab 0.9.0): alle 30 Sekunden neue Nachrichten abholen - aber nur, wenn der Nutzer den
+// Chat oder den Support verwendet (sonst keine Verbindung, siehe services/chat.js).
+const CHAT_INTERVALL_MS = 30000;
+let chatLaeuft = false;
+async function chatAbholen() {
+    if (chatLaeuft || !chat.aktiv()) return;
+    chatLaeuft = true;
+    try {
+        const neu = await chat.abholen();
+        const anzahl = neu.chat.length + neu.support;
+        if (!anzahl || !mainWindow || mainWindow.isDestroyed()) return;
+        mainWindow.webContents.send('chat:neu', { ...neu, ungelesen: chat.ungelesen() });
+        if (!mainWindow.isFocused() && Notification.isSupported()) {
+            // Nur der Absender, nie der Inhalt (könnte vertraulich sein)
+            const text = neu.support ? 'Neue Antwort vom Support' : `Neue Nachricht von ${neu.chat[0].von}`;
+            const hinweis = new Notification({ title: 'AP Rechnungstool', body: anzahl > 1 ? `${text} (+${anzahl - 1})` : text });
+            hinweis.on('click', () => {
+                mainWindow.show();
+                mainWindow.focus();
+                mainWindow.webContents.send('chat:oeffnen');
+            });
+            hinweis.show();
+        }
+    } catch (err) {
+        // offline o.ä. - beim nächsten Durchlauf erneut
+        if (err.code !== 'offline') console.error('Chat-Abholung fehlgeschlagen:', err.message);
+    } finally {
+        chatLaeuft = false;
+    }
+}
+
 app.whenReady().then(() => {
     initDatabase();
     // Einmalige, gefahrlos wiederholbare Migration eines noch vorhandenen
@@ -87,6 +119,9 @@ app.whenReady().then(() => {
     hintergrundAbgleich().then((geaendert) => {
         if (geaendert && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
     }).catch((err) => console.error('Lizenz-Abgleich fehlgeschlagen:', err.message));
+
+    setTimeout(chatAbholen, 5000);
+    setInterval(chatAbholen, CHAT_INTERVALL_MS);
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -538,8 +538,25 @@ function requireLizenz() {
     }
 }
 
+// Vollversion = mit gültigem Produktschlüssel freigeschaltet (nicht Testzeitraum).
+// Im Testzeitraum ist alles nutzbar außer E-Rechnung und Chat unter Nutzern.
+function istVollversion() {
+    const status = lizenzstatus();
+    return status.freigeschaltet && status.grund !== 'testzeitraum';
+}
+
+// Aktivierungs-Token als Nachweis der Vollversion gegenüber dem Chat-Server (nur bei
+// online aktivierten Lizenzen vorhanden; ältere Schlüssel ohne Aktivierung -> null).
+function chatToken() {
+    const status = lizenzstatus();
+    if (status.grund !== 'lizenziert' || status.format !== 'ed25519') return null;
+    return settings.getWert(TOKEN_SCHLUESSEL) || null;
+}
+
 module.exports = {
     TRIAL_TAGE,
+    istVollversion,
+    chatToken,
     KONTAKT_EMAIL,
     lizenzstatus,
     schluesselEinloesen,

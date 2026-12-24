@@ -1,4 +1,4 @@
-async function renderEinstellungen(container) {
+async function renderEinstellungen(container, params = {}) {
     const [passwortGesetzt, version] = await Promise.all([
         window.api.settings.isPasswordSet(),
         window.api.app.version()
@@ -9,7 +9,7 @@ async function renderEinstellungen(container) {
         <div>
             <h1>Einstellungen</h1>
 
-            <h2>Produktschlüssel</h2>
+            <h2 id="einstellungen-lizenz">Produktschlüssel</h2>
             <div id="lizenz-bereich"></div>
 
             <h2>Datensicherung</h2>
@@ -29,6 +29,9 @@ async function renderEinstellungen(container) {
             <p>Einmal eingerichtet, kann jede Rechnung per Knopfdruck direkt per E-Mail verschickt werden (Text + Rechnung als PDF-Anhang), statt nur das Mailprogramm vorzubefüllen.</p>
             <div id="email-versand-bereich"></div>
 
+            <h2 id="einstellungen-chat">Chat</h2>
+            <div id="chat-bereich"></div>
+
             <h2>Passwortschutz</h2>
             <p>Status: <strong>${passwortGesetzt ? 'aktiviert' : 'deaktiviert'}</strong></p>
             <div id="passwort-bereich"></div>
@@ -41,6 +44,10 @@ async function renderEinstellungen(container) {
             <p>Die Einführung zeigt Schritt für Schritt die wichtigsten Funktionen. Sie lässt sich jederzeit überspringen.</p>
             <button class="btn" id="btn-einfuehrung">Einführung erneut ansehen</button>
             <button class="btn" id="btn-neuigkeiten">Neuigkeiten der letzten Versionen</button>
+
+            <h2>Datenschutz</h2>
+            <p>Was die App speichert und wann sie eine Verbindung aufbaut.</p>
+            <button class="btn" id="btn-datenschutz">Datenschutzhinweis anzeigen</button>
 
             <h2>Hilfe und Kontakt</h2>
             <p>Fragen, Probleme oder Wünsche? Melden Sie sich gern direkt beim Entwickler.</p>
@@ -55,6 +62,7 @@ async function renderEinstellungen(container) {
     container.querySelector('#btn-einfuehrung').addEventListener('click', () => starteTour('einfuehrung'));
     container.querySelector('#btn-neuigkeiten').addEventListener('click', () => zeigeNeuigkeitenDialog(null, false));
     container.querySelector('#btn-entwickler-kontakt').addEventListener('click', zeigeEntwicklerKontakt);
+    container.querySelector('#btn-datenschutz').addEventListener('click', zeigeDatenschutzHinweis);
 
     container.querySelector('#btn-backup').addEventListener('click', async () => {
         try {
@@ -124,6 +132,12 @@ async function renderEinstellungen(container) {
     await renderLizenzBereich(container.querySelector('#lizenz-bereich'));
     await renderTextbausteineBereich(container.querySelector('#textbausteine-bereich'));
     await renderEmailVersandBereich(container.querySelector('#email-versand-bereich'));
+    await renderChatEinstellungen(container.querySelector('#chat-bereich'));
+    // Direkt zu einem Abschnitt springen (z.B. aus dem Chat: #/einstellungen?bereich=chat)
+    if (params.bereich) {
+        const ziel = container.querySelector(`#einstellungen-${params.bereich}`);
+        if (ziel) ziel.scrollIntoView({ block: 'start' });
+    }
 
     const passwortBereich = container.querySelector('#passwort-bereich');
     if (passwortGesetzt) {

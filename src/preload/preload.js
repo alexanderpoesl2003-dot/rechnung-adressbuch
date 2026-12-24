@@ -8,7 +8,41 @@ async function invoke(channel, ...args) {
     return response.data;
 }
 
+// Ereignisse vom Hauptprozess (nur diese beiden Kanäle, Rückruf bekommt nur die Daten)
+function ereignis(kanal) {
+    return (rueckruf) => {
+        const h = (_event, daten) => rueckruf(daten);
+        ipcRenderer.on(kanal, h);
+        return () => ipcRenderer.removeListener(kanal, h);
+    };
+}
+
 contextBridge.exposeInMainWorld('api', {
+    datenschutz: {
+        status: () => invoke('datenschutz:status'),
+        bestaetigen: (version) => invoke('datenschutz:bestaetigen', version)
+    },
+    chat: {
+        einstellungen: () => invoke('chat:einstellungen'),
+        teilnahmeSpeichern: (daten) => invoke('chat:teilnahmeSpeichern', daten),
+        suchen: (q) => invoke('chat:suchen', q),
+        kontaktAnlegen: (t) => invoke('chat:kontaktAnlegen', t),
+        unterhaltungen: () => invoke('chat:unterhaltungen'),
+        verlauf: (kontaktId) => invoke('chat:verlauf', kontaktId),
+        senden: (kontaktId, text) => invoke('chat:senden', kontaktId, text),
+        rechnungSenden: (kontaktId, invoiceId, text) => invoke('chat:rechnungSenden', kontaktId, invoiceId, text),
+        dateiLesen: (nachrichtId) => invoke('chat:dateiLesen', nachrichtId),
+        dateiSpeichern: (nachrichtId) => invoke('chat:dateiSpeichern', nachrichtId),
+        blockieren: (kontaktId, blockiert) => invoke('chat:blockieren', kontaktId, blockiert),
+        melden: (kontaktId, grund) => invoke('chat:melden', kontaktId, grund),
+        support: () => invoke('chat:support'),
+        supportSenden: (text, optionen) => invoke('chat:supportSenden', text, optionen),
+        abholen: () => invoke('chat:abholen'),
+        ungelesen: () => invoke('chat:ungelesen'),
+        serverDatenLoeschen: () => invoke('chat:serverDatenLoeschen'),
+        beiNeuem: ereignis('chat:neu'),
+        beiOeffnen: ereignis('chat:oeffnen')
+    },
     // Meldungen mit „AP Rechnungstool“ als Fenstertitel (siehe helpers.js).
     // Synchron wie alert()/confirm(), damit sich am Ablauf nichts ändert.
     meldung: {
@@ -16,6 +50,7 @@ contextBridge.exposeInMainWorld('api', {
         bestaetigen: (text) => ipcRenderer.sendSync('meldung:bestaetigen', String(text))
     },
     app: {
+        vollversion: () => invoke('app:vollversion'),
         version: () => invoke('app:version'),
         checkForUpdates: () => invoke('app:checkForUpdates'),
         neustart: () => invoke('app:neustart')

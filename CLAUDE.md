@@ -9,8 +9,10 @@ ausdrücklich erwähnt werden.
 - Electron-Desktop-App (Windows/macOS): Hauptprozess `src/main` (Node.js, SQLite über
   better-sqlite3), Oberfläche `src/renderer` (reines HTML/CSS/JS ohne Framework),
   Brücke `src/preload/preload.js` (`window.api.*` → IPC-Handler in `src/main/ipc/register.js`).
-- Serverdienste auf dem AP-Server: Lizenz-Aktivierung (`lizenz.ap-services-online.de`) und
-  Online-Adressbuch (`adressbuch.ap-services-online.de`, Projekt `ap-adressbuch`).
+- Serverdienste auf dem AP-Server: Lizenz-Aktivierung (`lizenz.ap-services-online.de`),
+  Online-Adressbuch (`adressbuch.ap-services-online.de`, Projekt `ap-adressbuch`) und Chat
+  (`chat.ap-services-online.de`, Projekt `ap-chat`; Support über Telegram, Chat unter Nutzern
+  Ende-zu-Ende verschlüsselt).
 - Oberflächentexte auf Deutsch, Anrede „Sie“.
 
 ## Grundregeln
@@ -52,11 +54,16 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 - Personenbezogene Daten nur mit ausdrücklicher, nicht vorangekreuzter Einwilligung an den
   Server; ohne Nutzung einer Online-Funktion keine Verbindung aufbauen.
 - Keine Zugangsdaten oder privaten Schlüssel im Code (öffentliche Schlüssel sind in Ordnung).
-- Einwilligungstexte versionieren (`EINWILLIGUNG_VERSION` in App **und** Server erhöhen).
+- Einwilligungstexte versionieren (`EINWILLIGUNG_VERSION` in App **und** Server erhöhen; Chat:
+  `EINWILLIGUNG_CHAT_VERSION`/`EINWILLIGUNG_SUPPORT_VERSION` in `chat.js` und `ap-chat/server.js`).
+- Neue Verbindungen oder Datenarten → Datenschutzhinweis in `src/main/services/datenschutz.js` anpassen und
+  `VERSION` erhöhen (erscheint dann nach dem Update erneut).
+- Chat-Inhalte unter Nutzern nur Ende-zu-Ende verschlüsselt übertragen; der Server darf sie nie lesen können.
 
 ### 6. Prüfen vor dem Abschluss
 - Tests: `node --test test/` mit Node 20 (Pfade zu den Diensten über `AP_AKTIVIERUNG_PROJEKT` und
-  `AP_ADRESSBUCH_PROJEKT`, siehe Kopf der Testdateien; E-Rechnung zusätzlich `JAVA`/`MUSTANG_JAR`).
+  `AP_ADRESSBUCH_PROJEKT`, `AP_CHAT_PROJEKT`, siehe Kopf der Testdateien; E-Rechnung zusätzlich
+  `JAVA`/`MUSTANG_JAR`).
 - Neue Funktionen mit Tests abdecken, soweit sie ohne Electron laufen.
 - Oberfläche ansehen: Browser-Vorschau `scripts/web-vorschau/server.js` (Anleitung im
   Dateikopf) – hat Schalter „Als Neuinstallation“ / „Als Update“ für Einführung und Neuigkeiten.

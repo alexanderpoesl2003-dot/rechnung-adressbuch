@@ -32,6 +32,17 @@ const eRechnung = require('../services/e-rechnung');
 const eRechnungLesen = require('../services/e-rechnung-lesen');
 const eRechnungDaten = require('../models/e-rechnung-daten');
 const entwicklerKontakt = require('../entwickler-kontakt');
+const chat = require('../services/chat');
+const datenschutz = require('../services/datenschutz');
+
+// Die E-Rechnung ist in der Vollversion enthalten; im Testzeitraum bleibt der Knopf sichtbar und
+// zeigt diesen Hinweis (die Oberfläche erkennt ihn am Anfang „Nur in der Vollversion“).
+const E_RECHNUNG_VOLLVERSION = 'Nur in der Vollversion: Die E-Rechnung (ZUGFeRD und XRechnung) ist in der Vollversion enthalten. ' +
+    'Alles andere können Sie im Testzeitraum ausprobieren – mit einem Produktschlüssel (Einstellungen → Produktschlüssel) ' +
+    'wird die E-Rechnung sofort freigeschaltet.';
+function eRechnungFreigabeNoetig() {
+    if (!lizenz.istVollversion()) throw new Error(E_RECHNUNG_VOLLVERSION);
+}
 
 // Rendert eine PDF an einen temporären, eindeutig benannten Ort.
 async function renderTempPdf(nummer, renderFn, id) {
@@ -458,6 +469,7 @@ function registerIpcHandlers() {
     handle('einheiten:list', () => require('../models/einheiten').EINHEITEN);
     handle('eRechnung:pruefen', (id, format) => eRechnung.pruefen(id, format));
     handle('eRechnung:exportieren', async (id, format) => {
+        eRechnungFreigabeNoetig();
         const invoice = invoices.get(id);
         if (!invoice) throw new Error('Rechnung nicht gefunden.');
         const xml = format === 'xrechnung';
@@ -476,6 +488,7 @@ function registerIpcHandlers() {
     // Mehrere (auch ältere) Rechnungen auf einmal als E-Rechnung in einen
     // Ordner schreiben. Vorhandene Dateien werden nie überschrieben.
     handle('eRechnung:sammelExport', async ({ von, bis, format } = {}) => {
+        eRechnungFreigabeNoetig();
         const xml = format === 'xrechnung';
         const auswahl = invoices.list()
             .filter((r) => (!von || r.rechnungsdatum >= von) && (!bis || r.rechnungsdatum <= bis))
@@ -508,6 +521,46 @@ function registerIpcHandlers() {
         if (typeof base64 !== 'string') throw new Error('Keine Datei übergeben.');
         return eRechnungLesen.lesen(Buffer.from(base64, 'base64'), String(name || ''));
     });
+    handle('app:vollversion', () => lizenz.istVollversion());
+
+    // Datenschutzhinweis (ab 0.9.0)
+    handle('datenschutz:status', () => datenschutz.status());
+    handle('datenschutz:bestaetigen', (version) => datenschutz.bestaetigen(version));
+
+    // Chat (ab 0.9.0): Support für alle, Chat unter Nutzern nur Vollversion (Prüfung in chat.js)
+    handle('chat:einstellungen', () => chat.einstellungen());
+    handle('chat:teilnahmeSpeichern', (daten) => chat.teilnahmeSpeichern(daten || {}));
+    handle('chat:suchen', (q) => chat.teilnehmerSuchen(q));
+    handle('chat:kontaktAnlegen', (t) => chat.kontaktAnlegen(t));
+    handle('chat:unterhaltungen', () => chat.unterhaltungen());
+    handle('chat:verlauf', (kontaktId) => chat.verlauf(kontaktId));
+    handle('chat:senden', (kontaktId, text) => chat.nachrichtSenden(kontaktId, text));
+    handleGeschuetzt('chat:rechnungSenden', (kontaktId, invoiceId, text) => {
+        eRechnungFreigabeNoetig();
+        return chat.rechnungSenden(kontaktId, invoiceId, text, renderInvoicePdf);
+    });
+    handle('chat:dateiLesen', (nachrichtId) => {
+        const d = chat.datei(nachrichtId);
+        return eRechnungLesen.lesen(d.inhalt, d.name);
+    });
+    handle('chat:dateiSpeichern', async (nachrichtId) => {
+        const d = chat.datei(nachrichtId);
+        const result = await dialog.showSaveDialog({
+            title: 'Rechnung speichern', defaultPath: d.name, filters: [{ name: 'PDF-Dateien', extensions: ['pdf'] }]
+        });
+        if (result.canceled || !result.filePath) return null;
+        fs.writeFileSync(result.filePath, d.inhalt);
+        shell.showItemInFolder(result.filePath);
+        return { pfad: result.filePath };
+    });
+    handle('chat:blockieren', (kontaktId, blockiert) => chat.blockieren(kontaktId, blockiert));
+    handle('chat:melden', (kontaktId, grund) => chat.melden(kontaktId, grund));
+    handle('chat:support', () => chat.supportVerlauf());
+    handle('chat:supportSenden', (text, optionen) => chat.supportSenden(text, optionen || {}));
+    handle('chat:abholen', () => chat.abholen());
+    handle('chat:ungelesen', () => chat.ungelesen());
+    handleAuth('chat:serverDatenLoeschen', () => chat.serverDatenLoeschen());
+
     handle('eRechnung:profil', (profileId) => eRechnungDaten.profil(profileId));
     handleGeschuetzt('eRechnung:profilSpeichern', (profileId, daten) => eRechnungDaten.profilSpeichern(profileId, daten));
     handle('eRechnung:kunde', (customerId) => eRechnungDaten.kunde(customerId));

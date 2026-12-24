@@ -6,6 +6,7 @@ const customers = require('../models/customers');
 const invoices = require('../models/invoices');
 const eRechnung = require('./e-rechnung');
 const eDaten = require('../models/e-rechnung-daten');
+const lizenz = require('./lizenz');
 const {
     PAGE_MARGIN,
     formatDatum,
@@ -28,7 +29,8 @@ const {
 //
 // E-Rechnung (ab 0.8.0): optionen.eRechnung = true erzeugt eine ZUGFeRD-PDF
 // (PDF/A-3 mit eingebetteter factur-x.xml), false eine normale PDF. Ohne
-// Angabe entscheidet die Einstellung „E-Rechnung“ des Absenderprofils.
+// Angabe entscheidet die Einstellung „E-Rechnung“ des Absenderprofils - aber nur in der
+// Vollversion (im Testzeitraum dann normale PDF; optionen.vollversion nur für Tests).
 // Fehlen Pflichtangaben, wird mit einer verständlichen Liste abgebrochen.
 function renderInvoicePdf(invoiceId, outputPath, optionen = {}) {
     const invoice = invoices.get(invoiceId);
@@ -36,7 +38,8 @@ function renderInvoicePdf(invoiceId, outputPath, optionen = {}) {
 
     const profile = profiles.get(invoice.sender_profile_id);
     const customer = customers.get(invoice.customer_id);
-    const alsERechnung = optionen.eRechnung != null ? optionen.eRechnung : eDaten.profil(profile.id).aktiv;
+    const vollversion = optionen.vollversion != null ? optionen.vollversion : lizenz.istVollversion();
+    const alsERechnung = optionen.eRechnung != null ? optionen.eRechnung : (eDaten.profil(profile.id).aktiv && vollversion);
     // Vor dem Anlegen der Datei, damit bei fehlenden Angaben keine halbe PDF entsteht
     const xml = alsERechnung ? eRechnung.erzeugeXml(invoiceId, 'zugferd') : null;
     return zeichneRechnungPdf({ invoice, profile, customer, xml }, outputPath);

@@ -11,6 +11,7 @@ const ROUTES = {
     statistik: renderStatistik,
     suche: renderSuche,
     export: renderExport,
+    chat: renderChat,
     einstellungen: renderEinstellungen
 };
 
@@ -57,7 +58,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     initialisiereGlobaleSuche();
     await pruefeLizenzGate();
     await pruefeLoginGate();
+    await pruefeDatenschutz();
     if (!window.location.hash) window.location.hash = '#/dashboard';
     await router();
+    chatEreignisseEinrichten();
     pruefeNeuigkeiten();
 });

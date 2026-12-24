@@ -96,6 +96,15 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   keine Einheit (PDF unverändert, E-Rechnung mit „Stück“)
 - Empfangene E-Rechnungen anzeigen: XRechnung/ZUGFeRD als XML (CII oder UBL)
   oder als PDF mit eingebetteter XML-Datei, lesbar wie eine normale Rechnung
+- Chat (ab 0.9.0, Dienst `ap-chat`, siehe dessen README): Support-Chat mit AP Services für alle
+  (Weiterleitung über Telegram, Einwilligung vor der ersten Nachricht) und – nur Vollversion, nur mit
+  Einwilligung unter Einstellungen → Chat – Chat unter Nutzern mit Rechnungsversand als E-Rechnung,
+  Ende-zu-Ende verschlüsselt (`src/main/services/chat.js`, `chat-krypto.js`). Ohne Einwilligung keine
+  Verbindung. Eigene Tabellen `chat_kontakte`, `chat_nachrichten`, `support_nachrichten`.
+- Datenschutzhinweis beim ersten Start und nach Änderungen (`src/main/services/datenschutz.js`, `VERSION`
+  erhöhen); Haken = „gelesen“, keine Einwilligung.
+- Testzeitraum: alles nutzbar außer E-Rechnung (Export, E-Mail-Anhang, Chat) und Chat unter Nutzern
+  (`lizenz.istVollversion()`); Knöpfe bleiben sichtbar und zeigen „Nur in der Vollversion“.
 - „Entwickler kontaktieren“ in den Einstellungen (E-Mail, Telefon, WhatsApp;
   Daten in `src/main/entwickler-kontakt.js`)
 

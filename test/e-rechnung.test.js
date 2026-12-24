@@ -143,11 +143,13 @@ test('Normale PDF wird als „keine E-Rechnung“ erkannt', async () => {
     await assert.rejects(lesen(fs.readFileSync(datei('normal.pdf')), 'normal.pdf'), /keine E-Rechnung/);
 });
 
-test('Profil-Einstellung schaltet die E-Rechnung beim normalen PDF-Export ein', async () => {
+test('Profil-Einstellung schaltet die E-Rechnung beim normalen PDF-Export ein (nur Vollversion)', async () => {
     eDaten.profilSpeichern(profil.id, { aktiv: true, zahlungsziel_tage: 30, befreiungsgrund: '' });
-    await renderInvoicePdf(rechnung.id, datei('auto.pdf'));
+    await renderInvoicePdf(rechnung.id, datei('auto.pdf'), { vollversion: true });
     const r = await lesen(fs.readFileSync(datei('auto.pdf')), 'auto.pdf');
     assert.strictEqual(r.faelligAm, '2027-01-19');
+    // Testzeitraum (frische Datenbank): normale PDF trotz eingeschalteter E-Rechnung
+    await assert.rejects(lesen(fs.readFileSync(await renderInvoicePdf(rechnung.id, datei('test.pdf'))), 'test.pdf'), /keine E-Rechnung/);
     eDaten.profilSpeichern(profil.id, { aktiv: false, zahlungsziel_tage: 14, befreiungsgrund: '' });
     await assert.rejects(lesen(fs.readFileSync((await renderInvoicePdf(rechnung.id, datei('aus.pdf')))), 'aus.pdf'), /keine E-Rechnung/);
 });

@@ -14,6 +14,7 @@ const profiles = require(path.join(W, 'src/main/models/profiles'));
 const customers = require(path.join(W, 'src/main/models/customers'));
 const invoices = require(path.join(W, 'src/main/models/invoices'));
 const versand = require(path.join(W, 'src/main/services/rechnung-versand'));
+const lizenz = require(path.join(W, 'src/main/services/lizenz'));
 const { renderInvoicePdf } = require(path.join(W, 'src/main/services/invoice-pdf'));
 
 let gesendet;
@@ -55,6 +56,9 @@ before(() => {
 });
 
 after(() => umgebung.aufraeumen());
+
+// Die Tests laufen als Vollversion; der Testzeitraum wird im letzten Test geprüft
+lizenz.istVollversion = () => true;
 
 async function senden(anhaenge) {
     versand.saveEmailEinstellungen({ anhaenge });
@@ -150,4 +154,19 @@ test('Testmail: gewählte Anhänge aus einer Muster-Rechnung, Datenbank bleibt u
     const falsch = await versand.testmailSenden('test@example.com', '', { pdf: 'keine', xrechnung: false });
     assert.strictEqual(falsch.ok, false);
     assert.strictEqual(stand(), vorher);
+});
+
+test('Testzeitraum: E-Rechnung als Anhang nur in der Vollversion, normale PDF geht', async () => {
+    lizenz.istVollversion = () => false;
+    try {
+        let ergebnis = await senden({ pdf: 'normal', xrechnung: true });
+        assert.strictEqual(ergebnis.versendet, false);
+        assert.match(ergebnis.fehler, /^Nur in der Vollversion/);
+        ergebnis = await senden({ pdf: 'zugferd', xrechnung: false });
+        assert.match(ergebnis.fehler, /^Nur in der Vollversion/);
+        ergebnis = await senden({ pdf: 'normal', xrechnung: false });
+        assert.strictEqual(ergebnis.versendet, true, ergebnis.fehler);
+    } finally {
+        lizenz.istVollversion = () => true;
+    }
 });

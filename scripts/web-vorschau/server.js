@@ -9,6 +9,10 @@
 //   VORSCHAU_PORT=5085 VORSCHAU_HOSTS=192.168.178.90,10.10.10.1 VORSCHAU_PASSWORT=… \
 //   AP_ADRESSBUCH_URL=http://127.0.0.1:5086 node scripts/web-vorschau/server.js
 //
+// Chat: AP_CHAT_URL=http://127.0.0.1:5093 (Test-Chat-Server, ap-chat mit AP_TESTMODUS=1) und
+// VORSCHAU_CHAT_SCHLUESSEL=<privater Test-Aktivierungsschlüssel, PEM> - dann gilt die Vorschau
+// als Vollversion und kann mit anderen Test-Nutzern chatten.
+//
 // Daten liegen in VORSCHAU_DATEN (Standard ~/rechnung-vorschau-daten), nie in der echten App.
 const Module = require('module');
 const http = require('http');
@@ -91,12 +95,26 @@ Module._load = function laden(anfrage, eltern, istHaupt) {
     return originalLaden.call(this, anfrage, eltern, istHaupt);
 };
 
+process.env.AP_CHAT_URL = process.env.AP_CHAT_URL || 'http://127.0.0.1:5093'; // nie der echte Chat-Server
 const { initDatabase } = require(path.join(WURZEL, 'src', 'main', 'db'));
 const { registerIpcHandlers } = require(path.join(WURZEL, 'src', 'main', 'ipc', 'register'));
 const settings = require(path.join(WURZEL, 'src', 'main', 'models', 'settings'));
 initDatabase();
 registerIpcHandlers();
 require('./testdaten').anlegen(WURZEL);
+
+// Vorschau als Vollversion für den Chat (Token mit Test-Schlüssel, passt nur zum Test-Chat-Server)
+if (process.env.VORSCHAU_CHAT_SCHLUESSEL) {
+    const crypto = require('crypto');
+    const { tokenPayloadErstellen, tokenSignieren } = require(path.join(WURZEL, 'src', 'main', 'services', 'aktivierung-format'));
+    const lizenz = require(path.join(WURZEL, 'src', 'main', 'services', 'lizenz'));
+    const chat = require(path.join(WURZEL, 'src', 'main', 'services', 'chat'));
+    const schluessel = crypto.createPrivateKey(fs.readFileSync(process.env.VORSCHAU_CHAT_SCHLUESSEL));
+    const token = tokenSignieren(tokenPayloadErstellen({ serial: 900001, geraet: 'f'.repeat(32) }), schluessel);
+    lizenz.istVollversion = () => true;
+    chat._umgebung.istVollversion = () => true;
+    chat._umgebung.vollversionToken = () => token;
+}
 
 // Vorschau-Schalter: Start als Neuinstallation vortäuschen (siehe /vorschau/modus)
 const statusOriginal = handler.get('neuigkeiten:status');
@@ -121,6 +139,8 @@ const bruecke = `// Browser-Vorschau: ersetzt preload.js (Electron-IPC -> HTTP)
         return {
             contextBridge: { exposeInMainWorld: function (k, v) { window[k] = v; } },
             ipcRenderer: {
+                on: function () {},
+                removeListener: function () {},
                 sendSync: function (kanal, text) {
                     if (kanal === 'meldung:bestaetigen') return nativConfirm(text);
                     nativAlert(text);

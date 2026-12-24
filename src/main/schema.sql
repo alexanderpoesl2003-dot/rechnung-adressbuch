@@ -228,3 +228,40 @@ CREATE TABLE IF NOT EXISTS artikel_einheiten (
     artikel_id  INTEGER PRIMARY KEY REFERENCES artikel(id) ON DELETE CASCADE,
     einheit     TEXT NOT NULL
 );
+
+-- Chat (ab 0.9.0). Eigene Tabellen, berühren keine Rechnungsdaten.
+-- Kontakte im Chat unter Nutzern (id = Kennung beim Chat-Server)
+CREATE TABLE IF NOT EXISTS chat_kontakte (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    ort TEXT,
+    public_key TEXT NOT NULL,
+    blockiert INTEGER NOT NULL DEFAULT 0,
+    zuletzt TEXT
+);
+
+-- Nachrichten im Chat unter Nutzern (lokal gespeichert; der Server löscht sie nach der Zustellung)
+CREATE TABLE IF NOT EXISTS chat_nachrichten (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    server_id TEXT UNIQUE,
+    kontakt_id TEXT NOT NULL,
+    richtung TEXT NOT NULL CHECK (richtung IN ('ein', 'aus')),
+    art TEXT NOT NULL DEFAULT 'text',
+    text TEXT,
+    datei_name TEXT,
+    datei BLOB,
+    rechnungsnummer TEXT,
+    zeit TEXT NOT NULL,
+    gelesen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_chat_nachrichten_kontakt ON chat_nachrichten(kontakt_id, id);
+
+-- Support-Chat mit AP Services
+CREATE TABLE IF NOT EXISTS support_nachrichten (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    server_id TEXT UNIQUE,
+    von TEXT NOT NULL CHECK (von IN ('nutzer', 'admin')),
+    text TEXT NOT NULL,
+    zeit TEXT NOT NULL,
+    gelesen INTEGER NOT NULL DEFAULT 0
+);
