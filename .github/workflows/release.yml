@@ -5,11 +5,17 @@
 # Auslöser: Versionsmarke passend zur Version in package.json, z. B.
 #   git tag v0.8.0 && git push origin v0.8.0
 # oder von Hand unter „Actions“ → „Release bauen“ → „Run workflow“.
+# Nur Mac nachbauen (z.B. wenn der Mac-Lauf abgebrochen wurde): Marke mac-v<version>, z. B.
+#   git tag mac-v0.9.0 && git push origin mac-v0.9.0
+# Ist das Release schon veröffentlicht, lädt electron-builder nur in einen ENTWURF hoch -
+# das Release für die Dauer des Mac-Laufs also kurz wieder auf Entwurf stellen.
+# Mac baut auf einem Intel-Rechner (die App wird für x64 gebaut; die Apple-Chip-Rechner von
+# GitHub waren im Dezember 2026 mehrfach nicht verfügbar).
 name: Release bauen
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'mac-v*']
   workflow_dispatch:
 
 permissions:
@@ -20,11 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            befehl: npm run dist -- --publish always
-          - os: macos-latest
-            befehl: npm run dist:mac -- --publish always
+        os: ${{ fromJSON(startsWith(github.ref_name, 'mac-v') && '["macos-15-intel"]' || '["windows-latest", "macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +36,7 @@ jobs:
         shell: bash
         run: |
           version=$(node -p "require('./package.json').version")
-          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+          if [ "v$version" != "${GITHUB_REF_NAME#mac-}" ]; then
             echo "Marke ${GITHUB_REF_NAME} passt nicht zu package.json ($version)"; exit 1
           fi
 
@@ -53,7 +55,9 @@ jobs:
           EP_DRAFT: 'true'
           # Kein Zertifikat vorhanden - unsigniert bauen (wie bisher)
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: ${{ matrix.befehl }}
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then npm run dist:mac -- --publish always; else npm run dist -- --publish always; fi
 
       - name: Mac - Datenbankmodul ist für Intel (x64) gebaut
         if: runner.os == 'macOS'
