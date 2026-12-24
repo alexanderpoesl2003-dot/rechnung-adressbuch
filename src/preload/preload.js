@@ -102,6 +102,20 @@ contextBridge.exposeInMainWorld('api', {
         suche: (begriff) => invoke('onlineAdressbuch:suche', begriff),
         uebernehmen: (treffer) => invoke('onlineAdressbuch:uebernehmen', treffer)
     },
+    kontakt: {
+        daten: () => invoke('kontakt:daten'),
+        oeffnen: (art) => invoke('kontakt:oeffnen', art)
+    },
+    eRechnung: {
+        pruefen: (id, format) => invoke('eRechnung:pruefen', id, format),
+        exportieren: (id, format) => invoke('eRechnung:exportieren', id, format),
+        sammelExport: (optionen) => invoke('eRechnung:sammelExport', optionen),
+        lesen: (name, base64) => invoke('eRechnung:lesen', name, base64),
+        profil: (profileId) => invoke('eRechnung:profil', profileId),
+        profilSpeichern: (profileId, daten) => invoke('eRechnung:profilSpeichern', profileId, daten),
+        kunde: (customerId) => invoke('eRechnung:kunde', customerId),
+        kundeSpeichern: (customerId, daten) => invoke('eRechnung:kundeSpeichern', customerId, daten)
+    },
     neuigkeiten: {
         status: () => invoke('neuigkeiten:status'),
         gesehen: () => invoke('neuigkeiten:gesehen')

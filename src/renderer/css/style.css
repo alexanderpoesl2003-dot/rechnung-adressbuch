@@ -282,3 +282,35 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: #4b5563; }
 .tour-aktionen { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
 .tour-abstand { flex: 1; }
 .im-adressbuch { font-size: 12px; color: #027a48; font-weight: 600; }
+
+/* E-Rechnung (ab 0.8.0) */
+.kopf-aktionen { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.mehrzeilig { white-space: pre-line; }
+.dialog-breit { width: min(860px, calc(100vw - 32px)); }
+.e-format { border: 1px solid #e3e6ea; border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+.e-format h3 { margin: 0 0 6px; font-size: 15px; }
+.e-empfohlen { font-size: 11px; font-weight: 600; color: #1d6b3a; background: #e3f4e8; border-radius: 10px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+.e-erklaerung { margin: 0 0 8px; font-size: 13px; color: #555; }
+.e-ok { color: #1d6b3a; font-weight: 600; margin: 6px 0; }
+.e-fehlt { color: #b42318; font-weight: 600; margin: 6px 0; }
+.e-hinweise, .e-fehlerliste { margin: 4px 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.5; }
+.e-hinweise { color: #555; }
+.e-fehlerliste a { margin-left: 6px; }
+.e-bereich { border: 1px solid #e3e6ea; border-radius: 8px; padding: 10px 14px 4px; margin: 14px 0; }
+.e-bereich legend { font-weight: 600; padding: 0 6px; }
+.formular .checkbox-zeile, .checkbox-zeile { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+.checkbox-zeile input { width: auto; margin-top: 3px; }
+.e-quelle { color: #667085; font-size: 12px; margin-top: -6px; }
+.e-parteien { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 12px 0; font-size: 14px; line-height: 1.5; }
+.e-partei-titel { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #667085; margin-bottom: 2px; }
+.e-kopf, .e-summen { border-collapse: collapse; font-size: 14px; margin: 8px 0 12px; }
+.e-kopf th, .e-summen th { text-align: left; font-weight: normal; color: #555; padding: 2px 16px 2px 0; }
+.e-summen { margin-left: auto; }
+.e-summen td { text-align: right; padding: 2px 0; white-space: nowrap; }
+.e-summen .e-gesamt th, .e-summen .e-gesamt td { font-weight: 700; color: #1c1e21; border-top: 1px solid #d0d5dd; padding-top: 4px; }
+.e-positionen td.zahl, .e-positionen th.zahl { text-align: right; white-space: nowrap; }
+.e-klein { font-size: 12px; color: #667085; }
+.e-zahlung, .e-notizen { font-size: 14px; line-height: 1.5; margin-top: 10px; }
+.e-notizen p { margin: 2px 0; }
+.kontakt-karte { font-size: 15px; line-height: 1.8; }
+.kontakt-karte a { word-break: break-all; }

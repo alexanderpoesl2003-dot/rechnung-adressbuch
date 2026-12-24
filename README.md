@@ -70,6 +70,20 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
 - Einführung beim ersten Start (überspringbar, in den Einstellungen erneut
   startbar) und „Update erfolgreich installiert“ mit den Neuerungen nach jedem
   Update, bei größeren Funktionen mit kurzer Einweisung (siehe `CLAUDE.md`)
+- E-Rechnung (ab 0.8.0) nach EN 16931: Rechnung als ZUGFeRD-PDF (PDF/A-3 mit
+  eingebetteter `factur-x.xml`, Profil EN 16931) oder als XRechnung 3.0 (CII)
+  speichern - einzeln oder für einen ganzen Zeitraum, auch für ältere,
+  abgeschlossene Rechnungen. Die Rechnungen werden dabei nur gelesen, nie
+  verändert (eigene Tabellen `e_rechnung_profile`/`e_rechnung_kunden` für
+  Zahlungsziel, Befreiungsgrund, Leitweg-ID). Vor dem Erstellen prüft die App
+  alle Pflichtangaben und nennt, wo etwas fehlt. Optional je Absenderprofil:
+  PDF-Export und E-Mail-Versand automatisch als ZUGFeRD-PDF. Mengeneinheit ist
+  derzeit immer „Stück“ (C62). Geprüft mit Mustang/KoSIT-Regeln und veraPDF
+  (siehe `test/e-rechnung.test.js`)
+- Empfangene E-Rechnungen anzeigen: XRechnung/ZUGFeRD als XML (CII oder UBL)
+  oder als PDF mit eingebetteter XML-Datei, lesbar wie eine normale Rechnung
+- „Entwickler kontaktieren“ in den Einstellungen (E-Mail, Telefon, WhatsApp;
+  Daten in `src/main/entwickler-kontakt.js`)
 
 ## Technik
 
@@ -206,6 +220,13 @@ npm start
 
 Die Anwendungsdaten (SQLite-Datenbank, hochgeladene Logos) liegen im
 Benutzerprofil (`app.getPath('userData')`), nicht im Projektordner.
+
+Tests: `node --test test/` mit **Node 20** (wie Electron 32). `better-sqlite3`
+11 stürzt unter Node 24 sporadisch beim Aufräumen ab. Nach einem Windows-Build
+liegt in `node_modules` evtl. die Windows-Version von `better-sqlite3` - dann
+vor Tests/Vorschau `npm rebuild better-sqlite3`. Die offizielle Prüfung der
+E-Rechnungen läuft mit, wenn `JAVA` und `MUSTANG_JAR` (Mustang-CLI von
+github.com/ZUGFeRD/mustangproject) gesetzt sind.
 
 ## Windows-.exe erstellen
 

@@ -22,7 +22,11 @@ async function renderInvoices(container, params) {
         <div>
             <div class="view-kopf">
                 <h1>Rechnungen</h1>
-                <button class="btn btn-primary" id="btn-neue-rechnung">+ Neue Rechnung</button>
+                <div class="kopf-aktionen" id="e-rechnung-aktionen">
+                    <button class="btn" id="btn-e-empfangen">Empfangene E-Rechnung öffnen…</button>
+                    <button class="btn" id="btn-e-sammel">Als E-Rechnung exportieren…</button>
+                    <button class="btn btn-primary" id="btn-neue-rechnung">+ Neue Rechnung</button>
+                </div>
             </div>
             <div style="margin-bottom:14px;">
                 <button class="btn btn-klein ${rechnungenAnsicht === 'alle' ? 'btn-primary' : ''}" id="btn-ansicht-alle">Alle Rechnungen</button>
@@ -61,6 +65,7 @@ async function renderInvoices(container, params) {
                         <button class="btn btn-klein" data-vorschau="${r.id}">Vorschau</button>
                         <button class="btn btn-klein" data-drucken="${r.id}">Drucken</button>
                         <button class="btn btn-klein" data-pdf="${r.id}">PDF exportieren</button>
+                        <button class="btn btn-klein e-rechnung-knopf" data-e-rechnung="${r.id}">E-Rechnung</button>
                         <button class="btn btn-klein" data-email="${r.id}">Per E-Mail senden</button>
                         <button class="btn btn-klein" data-duplizieren="${r.id}">Duplizieren</button>
                         ${istFinalisiert ? `
@@ -101,8 +106,15 @@ async function renderInvoices(container, params) {
             try {
                 await window.api.invoices.exportPdf(Number(btn.dataset.pdf));
             } catch (err) {
-                showFehler(err.message);
+                zeigeFehlerOderDialog(err.message);
             }
+        });
+    });
+
+    tbody.querySelectorAll('[data-e-rechnung]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const rechnung = invoices.find((r) => r.id === Number(btn.dataset.eRechnung));
+            if (rechnung) zeigeERechnungDialog(rechnung);
         });
     });
 
@@ -136,10 +148,10 @@ async function renderInvoices(container, params) {
                 if (result.versendet) {
                     renderInvoices(container);
                 } else {
-                    showFehler(`E-Mail konnte nicht gesendet werden: ${result.fehler}`);
+                    zeigeFehlerOderDialog(`E-Mail konnte nicht gesendet werden: ${result.fehler}`);
                 }
             } catch (err) {
-                showFehler(err.message);
+                zeigeFehlerOderDialog(err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = textVorher;
@@ -221,6 +233,8 @@ async function renderInvoices(container, params) {
     });
 
     container.querySelector('#btn-neue-rechnung').addEventListener('click', () => { window.location.hash = '#/invoices?neu=1'; });
+    container.querySelector('#btn-e-empfangen').addEventListener('click', oeffneEmpfangeneERechnung);
+    container.querySelector('#btn-e-sammel').addEventListener('click', zeigeSammelExportDialog);
     container.querySelector('#btn-ansicht-alle').addEventListener('click', () => { rechnungenAnsicht = 'alle'; renderInvoices(container); });
     container.querySelector('#btn-ansicht-offen').addEventListener('click', () => { rechnungenAnsicht = 'offen'; renderInvoices(container); });
 }

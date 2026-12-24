@@ -42,6 +42,10 @@ async function renderEinstellungen(container) {
             <button class="btn" id="btn-einfuehrung">Einführung erneut ansehen</button>
             <button class="btn" id="btn-neuigkeiten">Neuigkeiten der letzten Versionen</button>
 
+            <h2>Hilfe und Kontakt</h2>
+            <p>Fragen, Probleme oder Wünsche? Melden Sie sich gern direkt beim Entwickler.</p>
+            <button class="btn" id="btn-entwickler-kontakt">Entwickler kontaktieren</button>
+
             <div style="margin-top:40px;font-size:12px;color:#98a2b3;">
                 Version ${escapeHtml(version)} · Entwickelt von Alexander Pösl
             </div>
@@ -50,6 +54,7 @@ async function renderEinstellungen(container) {
 
     container.querySelector('#btn-einfuehrung').addEventListener('click', () => starteTour('einfuehrung'));
     container.querySelector('#btn-neuigkeiten').addEventListener('click', () => zeigeNeuigkeitenDialog(null, false));
+    container.querySelector('#btn-entwickler-kontakt').addEventListener('click', zeigeEntwicklerKontakt);
 
     container.querySelector('#btn-backup').addEventListener('click', async () => {
         try {
@@ -513,4 +518,35 @@ async function renderLizenzBereich(bereich) {
             showFehler(err.message);
         }
     });
+}
+
+async function zeigeEntwicklerKontakt() {
+    let k;
+    try {
+        k = await window.api.kontakt.daten();
+    } catch (err) {
+        return showFehler(err.message);
+    }
+    const d = dialogOeffnen(`
+        <h2>Entwickler kontaktieren</h2>
+        <div class="kontakt-karte">
+            <strong>${escapeHtml(k.name)}</strong><br>
+            ${k.firma ? `<span class="e-klein">${escapeHtml(k.firma)}</span><br>` : ''}
+            E-Mail: <a href="#" data-kontakt="email">${escapeHtml(k.email)}</a><br>
+            ${k.telefon ? `Telefon: <a href="#" data-kontakt="telefon">${escapeHtml(k.telefon)}</a>${k.whatsapp ? ' – auch per WhatsApp erreichbar' : ''}<br>` : ''}
+        </div>
+        <div class="dialog-aktionen">
+            <button class="btn" data-aktion="schliessen">Schließen</button>
+            ${k.whatsapp ? '<button class="btn" data-kontakt="whatsapp">WhatsApp öffnen</button>' : ''}
+            <button class="btn btn-primary" data-kontakt="email">E-Mail schreiben</button>
+        </div>`);
+    d.querySelector('[data-aktion="schliessen"]').addEventListener('click', () => d.remove());
+    d.querySelectorAll('[data-kontakt]').forEach((el) => el.addEventListener('click', async (event) => {
+        event.preventDefault();
+        try {
+            await window.api.kontakt.oeffnen(el.dataset.kontakt);
+        } catch (err) {
+            showFehler(err.message);
+        }
+    }));
 }

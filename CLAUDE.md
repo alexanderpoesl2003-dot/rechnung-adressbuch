@@ -42,6 +42,10 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 - Datenbank-Änderungen nur additiv (`addSpalteFallsFehlt` in `src/main/db.js`), gefahrlos
   wiederholbar.
 - Bei Sperren (Lizenz, Passwort) nur die Oberfläche sperren, nie Daten verändern.
+- **Bestehende Rechnungen sind unantastbar** (ausdrücklicher Wunsch des Betreibers): Daten von
+  Rechnungen, die schon im Programm sind, werden nie gelöscht, geändert oder erweitert – auch
+  nicht durch neue Funktionen wie die E-Rechnung. Neue Angaben gehören in eigene Tabellen;
+  Funktionen für alte Rechnungen lesen nur. Ein Test prüft das (`test/e-rechnung.test.js`).
 
 ### 5. Datenschutz und Serververbindungen
 - Verbindungen zu Servern nur über HTTPS (Ausnahme: Testserver auf 127.0.0.1).
@@ -51,8 +55,8 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 - Einwilligungstexte versionieren (`EINWILLIGUNG_VERSION` in App **und** Server erhöhen).
 
 ### 6. Prüfen vor dem Abschluss
-- Tests: `node --test test/` (Pfade zu den Diensten über `AP_AKTIVIERUNG_PROJEKT` und
-  `AP_ADRESSBUCH_PROJEKT`, siehe Kopf der Testdateien).
+- Tests: `node --test test/` mit Node 20 (Pfade zu den Diensten über `AP_AKTIVIERUNG_PROJEKT` und
+  `AP_ADRESSBUCH_PROJEKT`, siehe Kopf der Testdateien; E-Rechnung zusätzlich `JAVA`/`MUSTANG_JAR`).
 - Neue Funktionen mit Tests abdecken, soweit sie ohne Electron laufen.
 - Oberfläche ansehen: Browser-Vorschau `scripts/web-vorschau/server.js` (Anleitung im
   Dateikopf) – hat Schalter „Als Neuinstallation“ / „Als Update“ für Einführung und Neuigkeiten.

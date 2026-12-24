@@ -28,6 +28,10 @@ const { checkForUpdatesManuell } = require('../updater');
 const textBausteine = require('../models/text-bausteine');
 const onlineAdressbuch = require('../services/online-adressbuch');
 const neuigkeiten = require('../services/neuigkeiten');
+const eRechnung = require('../services/e-rechnung');
+const eRechnungLesen = require('../services/e-rechnung-lesen');
+const eRechnungDaten = require('../models/e-rechnung-daten');
+const entwicklerKontakt = require('../entwickler-kontakt');
 
 // Rendert eine PDF an einen temporären, eindeutig benannten Ort.
 async function renderTempPdf(nummer, renderFn, id) {
@@ -221,8 +225,11 @@ function registerIpcHandlers() {
     });
 
     // Rechnung: Vorschau & Direktdruck
-    handle('invoices:previewPdf', (id) => zeigeVorschau(invoices.get(id).rechnungsnummer, renderInvoicePdf, id));
-    handle('invoices:print', (id) => druckeBeleg(invoices.get(id).rechnungsnummer, renderInvoicePdf, id));
+    // Vorschau und Druck immer als normale PDF: sie sollen auch funktionieren,
+    // wenn für die E-Rechnung noch Angaben fehlen (Inhalt und Aussehen sind gleich).
+    const renderNormalePdf = (id, pfad) => renderInvoicePdf(id, pfad, { eRechnung: false });
+    handle('invoices:previewPdf', (id) => zeigeVorschau(invoices.get(id).rechnungsnummer, renderNormalePdf, id));
+    handle('invoices:print', (id) => druckeBeleg(invoices.get(id).rechnungsnummer, renderNormalePdf, id));
 
     // Rechnung per E-Mail versenden - echter SMTP-Versand (siehe Auftrag
     // "E-Mail-Versand im Rechnungstool", services/rechnung-versand.js),
@@ -427,6 +434,69 @@ function registerIpcHandlers() {
     handle('onlineAdressbuch:loeschen', () => onlineAdressbuch.loeschen());
     handle('onlineAdressbuch:suche', (begriff) => onlineAdressbuch.suche(begriff));
     handle('onlineAdressbuch:uebernehmen', (treffer) => onlineAdressbuch.uebernehmen(treffer));
+
+    // Entwickler kontaktieren (Einstellungen) - öffnet nur feste Ziele
+    handle('kontakt:daten', () => entwicklerKontakt.kontakt());
+    handle('kontakt:oeffnen', (art) => shell.openExternal(entwicklerKontakt.ziel(art, app.getVersion())).then(() => true));
+
+    // E-Rechnung (ab 0.8.0). Rechnungen werden dabei nur gelesen - auch ältere,
+    // abgeschlossene Rechnungen lassen sich so nachträglich als E-Rechnung ausgeben.
+    handle('eRechnung:pruefen', (id, format) => eRechnung.pruefen(id, format));
+    handle('eRechnung:exportieren', async (id, format) => {
+        const invoice = invoices.get(id);
+        if (!invoice) throw new Error('Rechnung nicht gefunden.');
+        const xml = format === 'xrechnung';
+        eRechnung.erzeugeXml(id, xml ? 'xrechnung' : 'zugferd'); // Prüfung vor dem Speichern-Dialog
+        const result = await dialog.showSaveDialog({
+            title: xml ? 'XRechnung speichern' : 'E-Rechnung (ZUGFeRD-PDF) speichern',
+            defaultPath: `${invoice.rechnungsnummer.replace(/[^\w.-]/g, '_')}${xml ? '-xrechnung.xml' : '.pdf'}`,
+            filters: xml ? [{ name: 'XRechnung (XML)', extensions: ['xml'] }] : [{ name: 'PDF-Dateien', extensions: ['pdf'] }]
+        });
+        if (result.canceled || !result.filePath) return null;
+        if (xml) fs.writeFileSync(result.filePath, eRechnung.erzeugeXml(id, 'xrechnung'), 'utf8');
+        else await renderInvoicePdf(id, result.filePath, { eRechnung: true });
+        shell.showItemInFolder(result.filePath);
+        return { pfad: result.filePath };
+    });
+    // Mehrere (auch ältere) Rechnungen auf einmal als E-Rechnung in einen
+    // Ordner schreiben. Vorhandene Dateien werden nie überschrieben.
+    handle('eRechnung:sammelExport', async ({ von, bis, format } = {}) => {
+        const xml = format === 'xrechnung';
+        const auswahl = invoices.list()
+            .filter((r) => (!von || r.rechnungsdatum >= von) && (!bis || r.rechnungsdatum <= bis))
+            .sort((a, b) => a.rechnungsdatum.localeCompare(b.rechnungsdatum));
+        if (auswahl.length === 0) return { anzahl: 0, erstellt: [], fehler: [], uebersprungen: [] };
+        const result = await dialog.showOpenDialog({
+            title: 'Ordner für die E-Rechnungen wählen',
+            properties: ['openDirectory', 'createDirectory']
+        });
+        if (result.canceled || !result.filePaths || !result.filePaths[0]) return null;
+        const ordner = result.filePaths[0];
+        const erstellt = [];
+        const fehler = [];
+        const uebersprungen = [];
+        for (const r of auswahl) {
+            const ziel = path.join(ordner, `${r.rechnungsnummer.replace(/[^\w.-]/g, '_')}${xml ? '-xrechnung.xml' : '-e-rechnung.pdf'}`);
+            if (fs.existsSync(ziel)) { uebersprungen.push(r.rechnungsnummer); continue; }
+            try {
+                if (xml) fs.writeFileSync(ziel, eRechnung.erzeugeXml(r.id, 'xrechnung'), { encoding: 'utf8', flag: 'wx' });
+                else await renderInvoicePdf(r.id, ziel, { eRechnung: true });
+                erstellt.push(r.rechnungsnummer);
+            } catch (err) {
+                fehler.push({ nummer: r.rechnungsnummer, text: err.message });
+            }
+        }
+        if (erstellt.length) shell.openPath(ordner);
+        return { anzahl: auswahl.length, ordner, erstellt, fehler, uebersprungen };
+    });
+    handle('eRechnung:lesen', (name, base64) => {
+        if (typeof base64 !== 'string') throw new Error('Keine Datei übergeben.');
+        return eRechnungLesen.lesen(Buffer.from(base64, 'base64'), String(name || ''));
+    });
+    handle('eRechnung:profil', (profileId) => eRechnungDaten.profil(profileId));
+    handleGeschuetzt('eRechnung:profilSpeichern', (profileId, daten) => eRechnungDaten.profilSpeichern(profileId, daten));
+    handle('eRechnung:kunde', (customerId) => eRechnungDaten.kunde(customerId));
+    handleGeschuetzt('eRechnung:kundeSpeichern', (customerId, daten) => eRechnungDaten.kundeSpeichern(customerId, daten));
 
     // Einführung und „Neu in dieser Version“ (siehe services/neuigkeiten.js)
     handle('neuigkeiten:status', () => neuigkeiten.status());

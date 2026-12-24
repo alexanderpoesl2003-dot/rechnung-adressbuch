@@ -7,7 +7,7 @@ async function renderCustomers(container, params) {
     }
     if (params && params.bearbeiten) {
         const kunde = await window.api.customers.get(Number(params.bearbeiten));
-        return renderKundenFormularSeite(container, kunde);
+        return renderKundenFormularSeite(container, kunde, await window.api.eRechnung.kunde(kunde.id));
     }
 
     const customers = await window.api.customers.list();
@@ -152,7 +152,7 @@ async function renderKundenDetail(container, customerId) {
 
 // Eigene Seite zum Anlegen/Bearbeiten (statt Inline-Formular unter der
 // Liste) - kunde ist null bei "Neuer Kunde", sonst der zu bearbeitende Datensatz.
-function renderKundenFormularSeite(container, kunde) {
+function renderKundenFormularSeite(container, kunde, eWerte = { leitweg_id: '', email: '' }) {
     const k = kunde || {
         kundennummer: '', anrede: '', nachname_firma: '', vorname_ansprechpartner: '',
         strasse: '', plz: '', ort: '', kontakt: '', notiz: ''
@@ -177,6 +177,7 @@ function renderKundenFormularSeite(container, kunde) {
                     <label>Telefon/E-Mail/Sonstiges <input name="kontakt" value="${escapeHtml(k.kontakt)}" /></label>
                 </div>
                 <label>Notiz <textarea name="notiz">${escapeHtml(k.notiz || '')}</textarea></label>
+                ${eRechnungKundeHtml(eWerte)}
                 <div class="formular-aktionen">
                     <button type="submit" class="btn btn-primary">Speichern</button>
                     <a href="#/customers" class="btn">Abbrechen</a>
@@ -199,13 +200,12 @@ function renderKundenFormularSeite(container, kunde) {
 
     container.querySelector('#kunden-formular').addEventListener('submit', async (event) => {
         event.preventDefault();
-        const data = Object.fromEntries(new FormData(event.target).entries());
+        const data = ohneERechnungsFelder(Object.fromEntries(new FormData(event.target).entries()));
         try {
-            if (kunde) {
-                await window.api.customers.update(kunde.id, data);
-            } else {
-                await window.api.customers.create(data);
-            }
+            const gespeichert = kunde
+                ? await window.api.customers.update(kunde.id, data)
+                : await window.api.customers.create(data);
+            await window.api.eRechnung.kundeSpeichern(gespeichert.id, eRechnungKundeWerte(event.target));
             window.location.hash = '#/customers';
         } catch (err) {
             showFehler(err.message);

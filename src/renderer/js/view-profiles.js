@@ -4,7 +4,7 @@ async function renderProfiles(container, params) {
     }
     if (params && params.bearbeiten) {
         const profil = await window.api.profiles.get(Number(params.bearbeiten));
-        return renderProfilFormularSeite(container, profil);
+        return renderProfilFormularSeite(container, profil, await window.api.eRechnung.profil(profil.id));
     }
 
     const profiles = await window.api.profiles.list();
@@ -54,7 +54,8 @@ async function renderProfiles(container, params) {
     container.querySelector('#btn-neues-profil').addEventListener('click', () => { window.location.hash = '#/profiles?neu=1'; });
 }
 
-function renderProfilFormularSeite(container, profil) {
+// eWerte: Zusatzangaben für die E-Rechnung (neues Profil: E-Rechnung eingeschaltet)
+function renderProfilFormularSeite(container, profil, eWerte = { aktiv: true, zahlungsziel_tage: 14, befreiungsgrund: '' }) {
     const p = profil || {
         name: '', briefkopf_name: '', logo_pfad: '', strasse: '', plz: '', ort: '',
         telefon: '', email: '', iban: '', bic: '', bank_name: '', steuernummer: '', ust_id: '',
@@ -92,6 +93,7 @@ function renderProfilFormularSeite(container, profil) {
                     </div>
                 </label>
                 <input type="hidden" name="logo_pfad" value="${escapeHtml(p.logo_pfad || '')}" />
+                ${eRechnungProfilHtml(eWerte)}
                 <div class="formular-aktionen">
                     <button type="submit" class="btn btn-primary">Speichern</button>
                     <a href="#/profiles" class="btn">Abbrechen</a>
@@ -114,13 +116,12 @@ function renderProfilFormularSeite(container, profil) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const data = Object.fromEntries(new FormData(form).entries());
+        const data = ohneERechnungsFelder(Object.fromEntries(new FormData(form).entries()));
         try {
-            if (profil) {
-                await window.api.profiles.update(profil.id, data);
-            } else {
-                await window.api.profiles.create(data);
-            }
+            const gespeichert = profil
+                ? await window.api.profiles.update(profil.id, data)
+                : await window.api.profiles.create(data);
+            await window.api.eRechnung.profilSpeichern(gespeichert.id, eRechnungProfilWerte(form));
             window.location.hash = '#/profiles';
         } catch (err) {
             showFehler(err.message);

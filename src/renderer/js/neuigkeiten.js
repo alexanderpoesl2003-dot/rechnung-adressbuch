@@ -7,6 +7,17 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.8.0',
+        punkte: [
+            'Neu: E-Rechnung – Rechnungen als ZUGFeRD-PDF (für Geschäftskunden) oder als XRechnung (für Behörden) speichern.',
+            'Auch ältere Rechnungen lassen sich nachträglich als E-Rechnung ausgeben – einzeln oder alle eines Zeitraums auf einmal. Ihre Rechnungen bleiben dabei unverändert.',
+            'Im Absenderprofil einschalten, dann werden PDF-Export und E-Mail-Versand automatisch zur E-Rechnung.',
+            'Empfangene E-Rechnungen (XML oder PDF) lassen sich jetzt im Programm lesbar anzeigen.',
+            'Neu in den Einstellungen: „Entwickler kontaktieren“ – per E-Mail, Telefon oder WhatsApp.'
+        ],
+        tour: 'e-rechnung'
+    },
+    {
         version: '0.7.1',
         punkte: [
             'Automatische Updates unter Windows funktionieren wieder. Künftige Versionen werden beim Start heruntergeladen und nach einem Neustart installiert.',
@@ -34,11 +45,18 @@ const TOUREN = {
         { titel: 'Artikel', ziel: '.nav-link[data-route="artikel"]', route: 'artikel', text: 'Wiederkehrende Produkte und Leistungen speichern Sie als Artikel. In der Rechnung genügt dann die Artikelnummer.' },
         { titel: 'Rechnung schreiben', ziel: '.kunden-auswahl', route: 'invoices?neu=1', text: 'Beim Kunden einfach den Namen eintippen. Oben erscheinen Ihre eigenen Kunden, darunter Treffer aus dem Online-Adressbuch.' },
         { titel: 'Positionen', ziel: '#positionen-tabelle', route: 'invoices?neu=1', text: 'Positionen mit Menge, Preis und MwSt eintragen – die Summen rechnet das Programm automatisch. Gespeichert wird erst mit „Rechnung erstellen“.' },
+        { titel: 'E-Rechnung', ziel: '#btn-e-sammel', route: 'invoices', text: 'Rechnungen lassen sich als E-Rechnung (ZUGFeRD-PDF oder XRechnung) speichern – einzeln über „E-Rechnung“ bei der Rechnung oder mehrere auf einmal. Empfangene E-Rechnungen können Sie hier auch öffnen.' },
         { titel: 'Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Hier suchen Sie Adressen anderer Nutzer. Ihre eigene Adresse können Sie freiwillig freigeben, damit andere Sie leichter finden.' },
         { titel: 'Angebote, Lieferscheine, Mahnungen', ziel: '.nav-link[data-route="belege"]', text: 'Weitere Belegarten und Mahnungen zu offenen Rechnungen finden Sie in der Seitenleiste.' },
         { titel: 'Suche', ziel: '#globale-suche-formular', text: 'Die Suche findet Kunden, Rechnungen und Belege in einem Schritt.' },
         { titel: 'Datensicherung', ziel: '#btn-backup', route: 'einstellungen', text: 'Unter „Einstellungen“ sichern Sie alle Daten in eine Datei, richten automatische Backups, den E-Mail-Versand und einen Passwortschutz ein.' },
-        { titel: 'Fertig!', route: 'dashboard', text: 'Viel Erfolg mit dem AP Rechnungstool. Die Einführung finden Sie jederzeit unter „Einstellungen“ → „Einführung erneut ansehen“.' }
+        { titel: 'Fertig!', route: 'dashboard', text: 'Viel Erfolg mit dem AP Rechnungstool. Die Einführung finden Sie jederzeit unter „Einstellungen“ → „Einführung erneut ansehen“. Bei Fragen hilft „Einstellungen“ → „Entwickler kontaktieren“.' }
+    ],
+    'e-rechnung': [
+        { titel: 'Neu: E-Rechnung', ziel: '.e-rechnung-knopf', route: 'invoices', text: 'Bei jeder Rechnung finden Sie jetzt „E-Rechnung“. Dort sehen Sie, ob alle Angaben vollständig sind, und speichern die Rechnung als ZUGFeRD-PDF oder XRechnung – auch ältere Rechnungen. Der Inhalt bleibt dabei unverändert.' },
+        { titel: 'Viele Rechnungen auf einmal', ziel: '#btn-e-sammel', route: 'invoices', text: 'Hier erstellen Sie für alle Rechnungen eines Zeitraums auf einmal E-Rechnungen in einem Ordner.' },
+        { titel: 'Empfangene E-Rechnungen', ziel: '#btn-e-empfangen', route: 'invoices', text: 'Hat Ihnen jemand eine E-Rechnung geschickt (XML oder PDF)? Hier öffnen Sie sie und sehen sie wie eine normale Rechnung.' },
+        { titel: 'Automatisch als E-Rechnung', ziel: '.nav-link[data-route="profiles"]', route: 'profiles', text: 'Im Absenderprofil unter „E-Rechnung“ einschalten: Dann ist jede exportierte oder per E-Mail versendete Rechnung automatisch eine E-Rechnung. Dort stellen Sie auch das Zahlungsziel ein.' }
     ],
     'online-adressbuch': [
         { titel: 'Neu: Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Im neuen Bereich „Online-Adressbuch“ finden Sie Adressen anderer Nutzer des AP Rechnungstools.' },

@@ -196,3 +196,19 @@ CREATE TABLE IF NOT EXISTS invoice_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_invoice_history_invoice ON invoice_history(invoice_id);
+
+-- E-Rechnung (ab 0.8.0). Bewusst EIGENE Tabellen: bestehende Tabellen,
+-- insbesondere Rechnungen und Positionen, werden dafür weder erweitert noch
+-- verändert. Eine E-Rechnung wird immer nur LESEND aus vorhandenen Daten erzeugt.
+CREATE TABLE IF NOT EXISTS e_rechnung_profile (
+    sender_profile_id  INTEGER PRIMARY KEY REFERENCES sender_profiles(id) ON DELETE CASCADE,
+    aktiv              INTEGER NOT NULL DEFAULT 0,
+    zahlungsziel_tage  INTEGER NOT NULL DEFAULT 14,
+    befreiungsgrund    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS e_rechnung_kunden (
+    customer_id  INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+    leitweg_id   TEXT,
+    email        TEXT
+);

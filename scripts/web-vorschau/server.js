@@ -33,6 +33,8 @@ fs.mkdirSync(TEMP, { recursive: true });
 
 const handler = new Map();
 let letztePdf = null;
+let letzteDatei = null;
+let letzterLink = null;
 const electronErsatz = {
     app: {
         getPath: (name) => (name === 'temp' ? TEMP : DATEN),
@@ -44,11 +46,22 @@ const electronErsatz = {
     },
     ipcMain: { handle: (kanal, fn) => handler.set(kanal, fn) },
     dialog: {
-        showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
-        showSaveDialog: async () => ({ canceled: true }),
+        // Nur Ordnerwahl (Sammel-Export E-Rechnung): neuer Ordner im Vorschau-Temp
+        showOpenDialog: async (o = {}) => {
+            if (!(o.properties || []).includes('openDirectory')) return { canceled: true, filePaths: [] };
+            const ordner = path.join(TEMP, `ordner-${Date.now()}`);
+            fs.mkdirSync(ordner, { recursive: true });
+            return { canceled: false, filePaths: [ordner] };
+        },
+        // Speichern landet im Vorschau-Temp und wird danach im Browser geöffnet
+        showSaveDialog: async (o = {}) => ({ canceled: false, filePath: path.join(TEMP, `${Date.now()}-${path.basename(o.defaultPath || 'datei')}`) }),
         showMessageBox: async () => ({ response: 0 })
     },
-    shell: { showItemInFolder() {}, openExternal() {}, openPath: async () => '' },
+    shell: {
+        showItemInFolder(p) { letzteDatei = p; },
+        openExternal: async (url) => { letzterLink = url; },
+        openPath: async () => ''
+    },
     // Nur Vorschau: keine echte Verschlüsselung
     safeStorage: {
         isEncryptionAvailable: () => true,
@@ -110,6 +123,7 @@ const bruecke = `// Browser-Vorschau: ersetzt preload.js (Electron-IPC -> HTTP)
                     var r = await fetch('ipc/' + encodeURIComponent(kanal), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
                     var antwort = await r.json();
                     if (antwort.ok && antwort.data && antwort.data.vorschauPdf) window.open('vorschau/pdf?d=' + encodeURIComponent(antwort.data.vorschauPdf), '_blank');
+                    if (antwort.ok && antwort.data && antwort.data.vorschauDatei) window.open('vorschau/datei?d=' + encodeURIComponent(antwort.data.vorschauDatei), '_blank');
                     if (antwort.ok && antwort.data && antwort.data.vorschauHinweis) alert(antwort.data.vorschauHinweis);
                     return antwort;
                 }
@@ -129,9 +143,17 @@ async function ipcAusfuehren(kanal, args) {
         return { ok: false, error: 'Diese Funktion (Dateien speichern/öffnen, E-Mail) ist in der Browser-Vorschau nicht verfügbar – in der echten App schon.' };
     }
     letztePdf = null;
+    letzteDatei = null;
+    letzterLink = null;
     const antwort = await fn({}, ...args);
     if (antwort.ok && letztePdf) {
         antwort.data = { ...(antwort.data || {}), vorschauPdf: path.basename(letztePdf) };
+    }
+    if (antwort.ok && letzteDatei && path.dirname(letzteDatei) === TEMP) {
+        antwort.data = { ...(antwort.data || {}), vorschauDatei: path.basename(letzteDatei) };
+    }
+    if (antwort.ok && letzterLink) {
+        antwort.data = { vorschauHinweis: `In der echten App wird jetzt geöffnet:\n${letzterLink}` };
     }
     return antwort;
 }
@@ -158,7 +180,7 @@ function angemeldet(req) {
 function body(req) {
     return new Promise((resolve, reject) => {
         let roh = '';
-        req.on('data', (t) => { roh += t; if (roh.length > 2e6) reject(new Error('zu groß')); });
+        req.on('data', (t) => { roh += t; if (roh.length > 30e6) reject(new Error('zu groß')); });
         req.on('end', () => resolve(roh));
         req.on('error', reject);
     });
@@ -167,7 +189,7 @@ function body(req) {
 const VORSCHAU_LEISTE = `
 <div id="vorschau-leiste" style="position:fixed;bottom:0;left:0;right:0;z-index:900;background:#fffbeb;border-top:1px solid #fcd34d;color:#78350f;font:12px system-ui,sans-serif;padding:6px 12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
   <b>Testversion im Browser</b>
-  <span>Dateien speichern, E-Mail und Druck nur in der echten App.</span>
+  <span>E-Mail-Versand und Druck nur in der echten App. Gespeicherte E-Rechnungen öffnen sich in einem neuen Tab.</span>
   <a href="vorschau/modus?m=neu">Als Neuinstallation starten</a>
   <a href="vorschau/modus?m=update">Als Update von 0.6.1 starten</a>
   <a href="test-postfach" target="_blank">Test-Postfach (Bestätigungsmails)</a>
@@ -231,6 +253,12 @@ async function bearbeiten(req, res) {
         const datei = path.join(TEMP, name);
         if (!name.endsWith('.pdf') || !fs.existsSync(datei)) return senden(res, 404, 'nicht gefunden');
         return senden(res, 200, fs.readFileSync(datei), TYPEN['.pdf']);
+    }
+    if (p === '/vorschau/datei') {
+        const name = path.basename(url.searchParams.get('d') || '');
+        const datei = path.join(TEMP, name);
+        if (!/\.(pdf|xml)$/.test(name) || !fs.existsSync(datei)) return senden(res, 404, 'nicht gefunden');
+        return senden(res, 200, fs.readFileSync(datei), name.endsWith('.pdf') ? TYPEN['.pdf'] : 'text/plain; charset=utf-8');
     }
     // Statische Dateien der Oberfläche
     const datei = path.normalize(path.join(RENDERER, decodeURIComponent(p)));
