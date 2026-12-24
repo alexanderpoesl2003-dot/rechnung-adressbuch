@@ -1,6 +1,6 @@
 {
   "name": "rechnung-adressbuch",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Rechnungs- und Adressbuch-Desktopanwendung mit mehreren Absenderprofilen",
   "main": "src/main/main.js",
   "author": "Alexander Pösl",
@@ -55,10 +55,7 @@
         }
       ],
       "icon": "assets/icons/icon.png",
-      "artifactName": "AP-Rechnungstool-Setup-${version}.${ext}",
-      "signtoolOptions": {
-        "publisherName": "Alexander Pösl"
-      }
+      "artifactName": "AP-Rechnungstool-Setup-${version}.${ext}"
     },
     "mac": {
       "icon": "assets/icons/icon.png",

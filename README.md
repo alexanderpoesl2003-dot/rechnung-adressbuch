@@ -172,9 +172,13 @@ npm run dist -- --publish always
 ```
 
 Ohne signiertes Zertifikat wird weiterhin unsigniert gebaut (aktueller
-Zustand) - `publisherName`/`artifactName` in `package.json` sind bereits für
-einen professionell benannten Installer vorbereitet, ersetzen aber keine
-echte Signatur.
+Zustand). **Wichtig:** `win.signtoolOptions.publisherName` darf erst dann in
+`package.json` stehen, wenn wirklich signiert wird. electron-updater prüft
+sonst bei jedem Windows-Update die Signatur des neuen Installers gegen diesen
+Namen und verwirft das unsignierte Update ("not signed by the application
+owner") - genau daran sind die automatischen Updates bis Version 0.7.0
+gescheitert (seit 0.7.1 entfernt). Wer später ein Zertifikat einsetzt,
+signiert zuerst eine Version und trägt den Namen erst danach ein.
 
 **SmartScreen:** Ohne Code-Signing zeigt Windows beim ersten Start immer
 "Unbekannter Herausgeber". Mit einem echten Zertifikat wird der Herausgeber

@@ -7,6 +7,13 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.7.1',
+        punkte: [
+            'Automatische Updates unter Windows funktionieren wieder. Künftige Versionen werden beim Start heruntergeladen und nach einem Neustart installiert.',
+            'Kann ein Update einmal nicht installiert werden, erscheint jetzt ein Hinweis mit dem Link zur Download-Seite.'
+        ]
+    },
+    {
         version: '0.7.0',
         punkte: [
             'Neu: Online-Adressbuch – Adressen anderer Nutzer suchen und mit einem Klick ins eigene Adressbuch übernehmen.',

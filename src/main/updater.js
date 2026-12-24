@@ -1,4 +1,6 @@
-const { app, dialog } = require('electron');
+const { app, dialog, shell } = require('electron');
+
+const DOWNLOAD_SEITE = 'https://ap-services-online.de/software/rechnungssoftware';
 
 let autoUpdaterInstanz = null;
 
@@ -16,8 +18,30 @@ function getAutoUpdater() {
     if (!autoUpdaterInstanz) {
         autoUpdaterInstanz = require('electron-updater').autoUpdater;
         autoUpdaterInstanz.autoDownload = true;
+        // Fehler beim Herunterladen/Prüfen eines GEFUNDENEN Updates wurden bis
+        // 0.7.0 nur in die (unsichtbare) Konsole geschrieben - der Nutzer sah
+        // dann einfach kein Update. Jetzt gibt es einen Hinweis mit dem Weg zum
+        // manuellen Download. Fehler ohne gefundenes Update (z.B. offline beim
+        // Start) bleiben bewusst still.
+        let updateGefunden = null;
+        autoUpdaterInstanz.on('update-available', (info) => { updateGefunden = info.version; });
         autoUpdaterInstanz.on('error', (err) => {
             console.error('Auto-Update-Fehler:', err.message);
+            if (!updateGefunden) return;
+            const version = updateGefunden;
+            updateGefunden = null;
+            dialog.showMessageBox({
+                type: 'warning',
+                title: 'Update fehlgeschlagen',
+                message: `Version ${version} konnte nicht automatisch installiert werden.`,
+                detail: 'Bitte die neue Version von ap-services-online.de herunterladen und installieren. ' +
+                    'Ihre Daten bleiben dabei erhalten.\n\nTechnische Meldung: ' + err.message,
+                buttons: ['Zur Download-Seite', 'Schließen'],
+                defaultId: 0,
+                cancelId: 1
+            }).then((result) => {
+                if (result.response === 0) shell.openExternal(DOWNLOAD_SEITE);
+            });
         });
         autoUpdaterInstanz.on('update-downloaded', (info) => {
             dialog.showMessageBox({
