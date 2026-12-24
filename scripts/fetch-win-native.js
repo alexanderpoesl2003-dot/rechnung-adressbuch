@@ -30,9 +30,11 @@ function main() {
         );
     }
 
+    // Über node selbst gestartet (statt node_modules/.bin/prebuild-install),
+    // damit es auch unter Windows läuft (dort gibt es nur .cmd-Starter).
     execFileSync(
-        path.join(PROJECT_ROOT, 'node_modules', '.bin', 'prebuild-install'),
-        ['--runtime=electron', `--target=${electronVersion}`, '--arch=x64', '--platform=win32'],
+        process.execPath,
+        [path.join(PROJECT_ROOT, 'node_modules', 'prebuild-install', 'bin.js'), '--runtime=electron', `--target=${electronVersion}`, '--arch=x64', '--platform=win32'],
         { cwd: CACHE_DIR, stdio: 'inherit' }
     );
 
