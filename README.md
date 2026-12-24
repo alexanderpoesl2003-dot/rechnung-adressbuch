@@ -82,8 +82,14 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   (siehe `test/e-rechnung.test.js`)
 - Anhänge beim E-Mail-Versand wählbar (Einstellungen → E-Mail-Versand): PDF wie
   im Absenderprofil, normale PDF, ZUGFeRD-PDF oder keine PDF, zusätzlich
-  XRechnung als XML-Datei. Jede E-Mail endet mit einer festen, nicht änderbaren
-  Zeile mit Link zur Software (`SOFTWARE_ZEILE` in `rechnung-versand.js`).
+  XRechnung als XML-Datei. Die Testmail schickt dieselben Anhänge aus einer
+  Muster-Rechnung, die nur im Speicher besteht (`muster-rechnung.js`, keine
+  Rechnungsnummer, nichts in der Datenbank). Jede E-Mail endet mit einem festen,
+  nicht änderbaren Hinweis mit Link zur Software (HTML-Teil: „AP Rechnungstool“
+  als Link, Textteil: Adresse ausgeschrieben; `SOFTWARE_LINK` in
+  `rechnung-versand.js`).
+- Meldungsfenster mit Titel „AP Rechnungstool“ (alert/confirm laufen über
+  `meldung:hinweis`/`meldung:bestaetigen`, siehe `helpers.js`).
 - Mengeneinheit je Position und je Artikel (ab 0.8.0, UN/ECE-Codes, Liste in
   `src/main/models/einheiten.js`), gespeichert in eigenen Tabellen
   `invoice_position_einheiten`/`artikel_einheiten`. Ältere Rechnungen haben

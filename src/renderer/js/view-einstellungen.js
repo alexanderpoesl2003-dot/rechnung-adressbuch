@@ -350,7 +350,7 @@ function zeigeTextbausteinFormular(bereich, textBaustein) {
 // zentral für die ganze App (siehe Auftrag "E-Mail-Versand im
 // Rechnungstool") - genutzt vom "Per E-Mail senden"-Knopf bei Rechnungen.
 async function renderEmailVersandBereich(bereich) {
-    const { smtp, emailText, platzhalter, anhaenge, softwareZeile } = await window.api.emailVersand.get();
+    const { smtp, emailText, platzhalter, anhaenge, softwareName, softwareLink } = await window.api.emailVersand.get();
     const pdfArten = [
         ['profil', 'PDF wie im Absenderprofil eingestellt', 'Mit E-Rechnung (ZUGFeRD), wenn sie im Absenderprofil eingeschaltet ist, sonst normale PDF.'],
         ['normal', 'Normale PDF', ''],
@@ -385,7 +385,7 @@ async function renderEmailVersandBereich(bereich) {
                     <textarea name="emailText" rows="8">${escapeHtml(emailText)}</textarea>
                 </label>
                 <p style="font-size:12px;color:#98a2b3;">Verfügbare Platzhalter: ${platzhalter.map((p) => `{${p}}`).join(', ')}<br>
-                    Am Ende jeder E-Mail steht automatisch: „${escapeHtml(softwareZeile)}“</p>
+                    Am Ende jeder E-Mail steht automatisch klein der Hinweis „Erstellt mit dem ${escapeHtml(softwareName)}“ mit Link zu ${escapeHtml(softwareLink.replace(/^https:\/\//, ''))}.</p>
                 <fieldset id="email-anhaenge" class="email-anhaenge">
                     <legend>Diese Rechnungsarten an die E-Mail anhängen</legend>
                     ${pdfArten.map(([wert, titel, info]) => `
@@ -412,6 +412,15 @@ async function renderEmailVersandBereich(bereich) {
         </div>
     `));
 
+    // Aktuelle Auswahl der Anhänge (auch noch nicht gespeichert, für die Testmail)
+    const anhangAuswahl = () => {
+        const form = bereich.querySelector('#email-versand-formular');
+        return {
+            pdf: form.querySelector('[name="anhangPdf"]:checked').value,
+            xrechnung: form.anhangXrechnung.checked
+        };
+    };
+
     bereich.querySelector('#email-versand-formular').addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = event.target;
@@ -430,10 +439,7 @@ async function renderEmailVersandBereich(bereich) {
                     absenderEmail: form.absenderEmail.value.trim()
                 },
                 emailText: form.emailText.value,
-                anhaenge: {
-                    pdf: form.querySelector('[name="anhangPdf"]:checked').value,
-                    xrechnung: form.anhangXrechnung.checked
-                }
+                anhaenge: anhangAuswahl()
             });
             alert('E-Mail-Einstellungen wurden gespeichert.');
             renderEmailVersandBereich(bereich);
@@ -449,9 +455,9 @@ async function renderEmailVersandBereich(bereich) {
         btn.disabled = true;
         btn.textContent = 'Sende...';
         try {
-            const result = await window.api.emailVersand.testmail(empfaenger, aktuellerText);
+            const result = await window.api.emailVersand.testmail(empfaenger, aktuellerText, anhangAuswahl());
             if (result.ok) {
-                alert(`Testmail wurde an ${empfaenger} gesendet.`);
+                alert(`Testmail wurde an ${empfaenger} gesendet.\n\nAnhänge (Muster-Rechnung): ${result.anhaenge.join(', ')}`);
             } else {
                 showFehler(`Testmail fehlgeschlagen: ${result.fehler}`);
             }

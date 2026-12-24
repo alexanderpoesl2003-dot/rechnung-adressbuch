@@ -39,7 +39,12 @@ function renderInvoicePdf(invoiceId, outputPath, optionen = {}) {
     const alsERechnung = optionen.eRechnung != null ? optionen.eRechnung : eDaten.profil(profile.id).aktiv;
     // Vor dem Anlegen der Datei, damit bei fehlenden Angaben keine halbe PDF entsteht
     const xml = alsERechnung ? eRechnung.erzeugeXml(invoiceId, 'zugferd') : null;
+    return zeichneRechnungPdf({ invoice, profile, customer, xml }, outputPath);
+}
 
+// Zeichnet die PDF aus vorliegenden Angaben (auch für die Muster-Rechnung der
+// Testmail). Mit xml entsteht eine ZUGFeRD-PDF.
+function zeichneRechnungPdf({ invoice, profile, customer, xml }, outputPath) {
     return new Promise((resolve, reject) => {
         const doc = xml
             ? zugferdDokument(invoice, profile, xml)
@@ -129,4 +134,4 @@ function zugferdDokument(invoice, profile, xml) {
     return doc;
 }
 
-module.exports = { renderInvoicePdf };
+module.exports = { renderInvoicePdf, zeichneRechnungPdf };

@@ -1,3 +1,11 @@
+// alert()/confirm() zeigen in Electron den internen Projektnamen als
+// Fenstertitel - in der App laufen sie deshalb über eigene Meldungsfenster mit
+// dem Titel „AP Rechnungstool“ (in der Browser-Vorschau bleibt alles normal).
+if (window.api && window.api.meldung) {
+    window.alert = (text) => { window.api.meldung.hinweis(text); };
+    window.confirm = (text) => window.api.meldung.bestaetigen(text);
+}
+
 const EUR = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function formatEur(value) {

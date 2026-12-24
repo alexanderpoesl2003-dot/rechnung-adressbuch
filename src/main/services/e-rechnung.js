@@ -70,8 +70,12 @@ function sammeln(invoiceId) {
     if (!invoice) throw new Error('Rechnung nicht gefunden.');
     const profil = profiles.get(invoice.sender_profile_id);
     const kunde = customers.get(invoice.customer_id);
-    const eProfil = eDaten.profil(profil.id);
-    const eKunde = eDaten.kunde(kunde.id);
+    return aufbereiten({ invoice, profil, kunde, eProfil: eDaten.profil(profil.id), eKunde: eDaten.kunde(kunde.id) });
+}
+
+// Wie sammeln(), aber aus bereits vorliegenden Angaben (z. B. der
+// Muster-Rechnung für die Testmail, die nie in der Datenbank steht).
+function aufbereiten({ invoice, profil, kunde, eProfil, eKunde }) {
 
     const positionen = invoice.positionen.map((p) => {
         const satz = Number(p.mwst_satz) || 0;
@@ -195,7 +199,16 @@ const datumXml = (iso) => `<udt:DateTimeString format="102">${datum102(iso)}</ud
 // die Prüfung nicht bestanden ist.
 function erzeugeXml(invoiceId, format = 'zugferd') {
     if (!FORMATE[format]) throw new Error('Unbekanntes E-Rechnungsformat.');
-    const d = sammeln(invoiceId);
+    return xmlAusDaten(sammeln(invoiceId), format);
+}
+
+// Für Rechnungen, die nicht in der Datenbank stehen (Muster für die Testmail)
+function erzeugeXmlAus(angaben, format = 'zugferd') {
+    if (!FORMATE[format]) throw new Error('Unbekanntes E-Rechnungsformat.');
+    return xmlAusDaten(aufbereiten(angaben), format);
+}
+
+function xmlAusDaten(d, format) {
     const pruefung = pruefenDaten(d, format);
     if (!pruefung.ok) {
         const fehler = new Error('Die E-Rechnung kann nicht erstellt werden:\n' +
@@ -306,4 +319,4 @@ function erzeugeXml(invoiceId, format = 'zugferd') {
         '</rsm:CrossIndustryInvoice>\n';
 }
 
-module.exports = { FORMATE, pruefen, erzeugeXml };
+module.exports = { FORMATE, pruefen, erzeugeXml, erzeugeXmlAus };

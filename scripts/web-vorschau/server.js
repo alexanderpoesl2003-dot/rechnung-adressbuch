@@ -44,7 +44,7 @@ const electronErsatz = {
         relaunch() {},
         exit() {}
     },
-    ipcMain: { handle: (kanal, fn) => handler.set(kanal, fn) },
+    ipcMain: { handle: (kanal, fn) => handler.set(kanal, fn), on: () => {} },
     dialog: {
         // Nur Ordnerwahl (Sammel-Export E-Rechnung): neuer Ordner im Vorschau-Temp
         showOpenDialog: async (o = {}) => {
@@ -114,10 +114,18 @@ handler.set('neuigkeiten:status', async (e) => {
 const preload = fs.readFileSync(path.join(WURZEL, 'src', 'preload', 'preload.js'), 'utf8');
 const bruecke = `// Browser-Vorschau: ersetzt preload.js (Electron-IPC -> HTTP)
 (function () {
+    // Meldungen: im Browser die normalen alert/confirm-Fenster
+    var nativAlert = window.alert.bind(window);
+    var nativConfirm = window.confirm.bind(window);
     function require() {
         return {
             contextBridge: { exposeInMainWorld: function (k, v) { window[k] = v; } },
             ipcRenderer: {
+                sendSync: function (kanal, text) {
+                    if (kanal === 'meldung:bestaetigen') return nativConfirm(text);
+                    nativAlert(text);
+                    return true;
+                },
                 invoke: async function (kanal) {
                     var args = Array.prototype.slice.call(arguments, 1);
                     var r = await fetch('ipc/' + encodeURIComponent(kanal), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) });

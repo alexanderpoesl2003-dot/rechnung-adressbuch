@@ -109,13 +109,45 @@ test('Ungültige Auswahl wird abgelehnt und nichts gespeichert', () => {
     assert.notStrictEqual(versand.getEmailEinstellungen().emailText, 'X');
 });
 
-test('Feste Zeile mit Link zur Software steht immer am Ende, auch bei geändertem Text', async () => {
-    versand.saveEmailEinstellungen({ emailText: 'Hallo {kundenname}', anhaenge: { pdf: 'normal', xrechnung: false } });
+test('Fester Hinweis mit Link zur Software steht immer am Ende, auch bei geändertem Text', async () => {
+    versand.saveEmailEinstellungen({ emailText: 'Hallo {kundenname}\n<Gruß>', anhaenge: { pdf: 'normal', xrechnung: false } });
     gesendet = null;
     const ergebnis = await versand.rechnungPerEmailSenden(rechnung.id, renderInvoicePdf);
     assert.strictEqual(ergebnis.versendet, true, ergebnis.fehler);
-    assert.match(gesendet.text, /^Hallo Gasthaus Zur Post GmbH\n\n--\nErstellt mit dem AP Rechnungstool: https:\/\/ap-services-online\.de\/software\/rechnungssoftware$/);
+    assert.strictEqual(gesendet.text, 'Hallo Gasthaus Zur Post GmbH\n<Gruß>\n\n' +
+        'Erstellt mit dem AP Rechnungstool: https://ap-services-online.de/software/rechnungssoftware');
+    // HTML-Fassung: Text maskiert, „AP Rechnungstool“ als Link
+    assert.match(gesendet.html, /Hallo Gasthaus Zur Post GmbH<br>\n&lt;Gruß&gt;/);
+    assert.match(gesendet.html, /Erstellt mit dem <a href="https:\/\/ap-services-online\.de\/software\/rechnungssoftware"[^>]*>AP Rechnungstool<\/a>/);
     // nicht über die Einstellungen änderbar
-    versand.saveEmailEinstellungen({ softwareZeile: 'anders' });
-    assert.match(versand.getEmailEinstellungen().softwareZeile, /ap-services-online\.de\/software\/rechnungssoftware/);
+    versand.saveEmailEinstellungen({ softwareLink: 'https://example.com', softwareName: 'X' });
+    assert.strictEqual(versand.getEmailEinstellungen().softwareLink, 'https://ap-services-online.de/software/rechnungssoftware');
+});
+
+test('Testmail: gewählte Anhänge aus einer Muster-Rechnung, Datenbank bleibt unverändert', async () => {
+    const { getDb } = require(path.join(W, 'src/main/db'));
+    const db = getDb();
+    const stand = () => JSON.stringify(['invoices', 'invoice_positions', 'invoice_history', 'sender_profiles', 'customers']
+        .map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()));
+    const vorher = stand();
+
+    gesendet = null;
+    const ergebnis = await versand.testmailSenden('test@example.com', 'Rechnung {rechnungsnummer} über {betrag}',
+        { pdf: 'zugferd', xrechnung: true });
+    assert.strictEqual(ergebnis.ok, true, ergebnis.fehler);
+    assert.deepStrictEqual(ergebnis.anhaenge, ['Beispiel-Rechnung.pdf', 'Beispiel-Rechnung-xrechnung.xml']);
+    assert.deepStrictEqual(gesendet.attachments.map((a) => a.filename), ergebnis.anhaenge);
+    assert.strictEqual(istZugferd(gesendet.attachments[0].inhalt.toString('latin1')), true);
+    assert.match(gesendet.attachments[1].inhalt.toString('utf8'), /MUSTER-VORSCHAU/);
+    assert.match(gesendet.text, /^Rechnung MUSTER-VORSCHAU über 19,99 €/);
+    assert.match(gesendet.html, /AP Rechnungstool<\/a>/);
+
+    // Noch nicht gespeicherte Auswahl gilt nur für die Testmail
+    await versand.testmailSenden('test@example.com', '', { pdf: 'normal', xrechnung: false });
+    assert.strictEqual(istZugferd(gesendet.attachments[0].inhalt.toString('latin1')), false);
+    assert.deepStrictEqual(versand.getAnhaenge(), { pdf: 'normal', xrechnung: false });
+
+    const falsch = await versand.testmailSenden('test@example.com', '', { pdf: 'keine', xrechnung: false });
+    assert.strictEqual(falsch.ok, false);
+    assert.strictEqual(stand(), vorher);
 });

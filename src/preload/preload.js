@@ -9,6 +9,12 @@ async function invoke(channel, ...args) {
 }
 
 contextBridge.exposeInMainWorld('api', {
+    // Meldungen mit „AP Rechnungstool“ als Fenstertitel (siehe helpers.js).
+    // Synchron wie alert()/confirm(), damit sich am Ablauf nichts ändert.
+    meldung: {
+        hinweis: (text) => ipcRenderer.sendSync('meldung:hinweis', String(text)),
+        bestaetigen: (text) => ipcRenderer.sendSync('meldung:bestaetigen', String(text))
+    },
     app: {
         version: () => invoke('app:version'),
         checkForUpdates: () => invoke('app:checkForUpdates'),
@@ -132,7 +138,7 @@ contextBridge.exposeInMainWorld('api', {
     emailVersand: {
         get: () => invoke('emailVersand:get'),
         save: (daten) => invoke('emailVersand:save', daten),
-        testmail: (empfaenger, emailText) => invoke('emailVersand:testmail', empfaenger, emailText)
+        testmail: (empfaenger, emailText, anhaenge) => invoke('emailVersand:testmail', empfaenger, emailText, anhaenge)
     },
     artikel: {
         list: () => invoke('artikel:list'),

@@ -7,6 +7,14 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.8.2',
+        punkte: [
+            'Die Testmail enthält jetzt eine Muster-Rechnung mit genau den Anhängen, die Sie unter „E-Mail-Versand“ ausgewählt haben – so sehen Sie vorab, was Ihre Kunden bekommen.',
+            'Der Hinweis am Ende der E-Mails ist jetzt dezenter: klein und mit „AP Rechnungstool“ als Link.',
+            'Meldungsfenster tragen jetzt den Titel „AP Rechnungstool“.'
+        ]
+    },
+    {
         version: '0.8.1',
         punkte: [
             'Neu: In den Einstellungen unter „E-Mail-Versand“ legen Sie fest, welche Rechnungsarten an die E-Mail angehängt werden – normale PDF, E-Rechnung (ZUGFeRD-PDF) und/oder XRechnung.',

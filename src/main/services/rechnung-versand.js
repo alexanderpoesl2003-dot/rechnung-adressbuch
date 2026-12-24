@@ -13,7 +13,6 @@
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
-const PDFDocument = require('pdfkit');
 
 const settings = require('../models/settings');
 const invoices = require('../models/invoices');
@@ -23,6 +22,9 @@ const secretStorage = require('./secret-storage');
 const { extractEmail } = require('./email');
 const { formatDatum } = require('./pdf-common');
 const eRechnung = require('./e-rechnung');
+const eDaten = require('../models/e-rechnung-daten');
+const { musterRechnung } = require('./muster-rechnung');
+const { zeichneRechnungPdf } = require('./invoice-pdf');
 
 const SMTP_SCHLUESSEL = {
     host: 'smtp_host',
@@ -57,12 +59,30 @@ const STANDARD_EMAIL_TEXT =
     'Mit freundlichen Grüßen\n' +
     '{firmenname}';
 
-// Feste Zeile am Ende jeder E-Mail (nicht im frei editierbaren Text, damit
-// sie beim Bearbeiten nicht verloren geht).
-const SOFTWARE_ZEILE = 'Erstellt mit dem AP Rechnungstool: https://ap-services-online.de/software/rechnungssoftware';
+// Fester Hinweis am Ende jeder E-Mail. Steht bewusst nicht im frei
+// editierbaren Text und ist nicht änderbar. In der HTML-Fassung ist
+// „AP Rechnungstool“ ein Link, in der reinen Textfassung steht die Adresse aus.
+const SOFTWARE_NAME = 'AP Rechnungstool';
+const SOFTWARE_LINK = 'https://ap-services-online.de/software/rechnungssoftware';
+const SOFTWARE_ZEILE = `Erstellt mit dem ${SOFTWARE_NAME}: ${SOFTWARE_LINK}`;
 
 function mitSoftwareZeile(text) {
-    return `${String(text).replace(/\s+$/, '')}\n\n--\n${SOFTWARE_ZEILE}`;
+    return `${String(text).replace(/\s+$/, '')}\n\n${SOFTWARE_ZEILE}`;
+}
+
+function htmlEscape(text) {
+    return String(text).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]);
+}
+
+// HTML-Fassung: der Text des Nutzers unverändert (nur Zeilenumbrüche), darunter
+// klein und grau der Hinweis mit Link.
+function alsHtmlMitSoftwareZeile(text) {
+    const inhalt = htmlEscape(String(text).replace(/\s+$/, '')).replace(/\r?\n/g, '<br>\n');
+    return '<!doctype html><html><body>' +
+        `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">${inhalt}</div>` +
+        '<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8a8f98;margin-top:28px;">' +
+        `Erstellt mit dem <a href="${SOFTWARE_LINK}" style="color:#3b6fd8;text-decoration:none;">${SOFTWARE_NAME}</a></p>` +
+        '</body></html>';
 }
 
 // Platzhalter, die im frei editierbaren E-Mail-Text verwendet werden dürfen
@@ -174,20 +194,24 @@ function getAnhaenge() {
     return { ...STANDARD_ANHAENGE };
 }
 
-function saveAnhaenge(anhaenge) {
+function anhaengePruefen(anhaenge) {
     const pdf = anhaenge && anhaenge.pdf;
     if (!PDF_ARTEN.includes(pdf)) throw new Error('Unbekannte Auswahl für den PDF-Anhang.');
     const xrechnung = Boolean(anhaenge.xrechnung);
     if (pdf === 'keine' && !xrechnung) {
         throw new Error('Bitte mindestens eine Rechnungsart für den E-Mail-Anhang auswählen.');
     }
-    settings.setWert(ANHAENGE_SCHLUESSEL, JSON.stringify({ pdf, xrechnung }));
+    return { pdf, xrechnung };
+}
+
+function saveAnhaenge(anhaenge) {
+    settings.setWert(ANHAENGE_SCHLUESSEL, JSON.stringify(anhaengePruefen(anhaenge)));
 }
 
 function getEmailEinstellungen() {
     return {
         smtp: getSmtpEinstellungen(), emailText: getEmailText(), platzhalter: VERFUEGBARE_PLATZHALTER,
-        anhaenge: getAnhaenge(), softwareZeile: SOFTWARE_ZEILE
+        anhaenge: getAnhaenge(), softwareName: SOFTWARE_NAME, softwareLink: SOFTWARE_LINK
     };
 }
 
@@ -267,7 +291,8 @@ async function _emailSenden(smtp, { empfaenger, absender, betreff, text, anhaeng
             from: absender,
             to: empfaenger,
             subject: betreff,
-            text,
+            text: mitSoftwareZeile(text),
+            html: alsHtmlMitSoftwareZeile(text),
             attachments: anhaenge || []
         });
     } finally {
@@ -338,26 +363,14 @@ async function rechnungPerEmailSenden(invoiceId, renderInvoicePdfFn) {
 
     // Anhänge nach der Auswahl in den Einstellungen. Fehlen für eine
     // E-Rechnung Pflichtangaben, wird vor dem Versand mit der Liste abgebrochen.
-    const auswahl = getAnhaenge();
-    const nummerSicher = invoice.rechnungsnummer.replace(/[^\w-]/g, '_');
-    const anhaenge = [];
-    let pdfPfad = null;
+    let anhaenge;
     try {
-        if (auswahl.pdf !== 'keine') {
-            pdfPfad = path.join(require('electron').app.getPath('temp'), `${nummerSicher}-${Date.now()}.pdf`);
-            const optionen = auswahl.pdf === 'profil' ? {} : { eRechnung: auswahl.pdf === 'zugferd' };
-            await renderInvoicePdfFn(invoiceId, pdfPfad, optionen);
-            anhaenge.push({ filename: `Rechnung_${invoice.rechnungsnummer}.pdf`, path: pdfPfad });
-        }
-        if (auswahl.xrechnung) {
-            anhaenge.push({
-                filename: `Rechnung_${invoice.rechnungsnummer}-xrechnung.xml`,
-                content: eRechnung.erzeugeXml(invoiceId, 'xrechnung'),
-                contentType: 'application/xml'
-            });
-        }
+        anhaenge = await _anhaengeErzeugen(getAnhaenge(), {
+            dateiname: `Rechnung_${invoice.rechnungsnummer}`,
+            pdf: (pfad, optionen) => renderInvoicePdfFn(invoiceId, pfad, optionen),
+            xrechnung: () => eRechnung.erzeugeXml(invoiceId, 'xrechnung')
+        });
     } catch (err) {
-        if (pdfPfad) fs.unlink(pdfPfad, () => {});
         if (err.pruefung) return { versendet: false, empfaenger, fehler: err.message };
         throw err;
     }
@@ -367,7 +380,7 @@ async function rechnungPerEmailSenden(invoiceId, renderInvoicePdfFn) {
             empfaenger,
             absender,
             betreff: `Rechnung ${invoice.rechnungsnummer} von ${invoice.profil_name}`,
-            text: mitSoftwareZeile(_textRendern(getEmailText(), _platzhalterWerte(invoice))),
+            text: _textRendern(getEmailText(), _platzhalterWerte(invoice)),
             anhaenge
         });
         return { versendet: true, empfaenger, fehler: null };
@@ -375,37 +388,61 @@ async function rechnungPerEmailSenden(invoiceId, renderInvoicePdfFn) {
         console.error('Rechnungsversand fehlgeschlagen (Code:', err.code, ')');
         return { versendet: false, empfaenger, fehler: _klassifiziereSmtpFehler(err) };
     } finally {
-        if (pdfPfad) fs.unlink(pdfPfad, () => {});
+        _tempAufraeumen(anhaenge);
     }
 }
 
-// Baut eine simple, eigenständige Beispiel-PDF (KEINE echte Rechnung, kein
-// Zugriff auf sender_profiles/customers/invoices nötig) - die Testmail darf
-// unter keinen Umständen eine echte Rechnungsnummer aus einem
-// Absenderprofil-Zähler verbrauchen (siehe AP-Versand: testmail_senden()).
-function _testPdfErzeugen(pfad) {
-    return new Promise((resolve, reject) => {
-        const doc = new PDFDocument({ margin: 50 });
-        const stream = fs.createWriteStream(pfad);
-        doc.pipe(stream);
-        doc.fontSize(18).text('Beispiel-Rechnung (Testmail)', { align: 'left' });
-        doc.moveDown();
-        doc.fontSize(11).text(
-            'Dies ist eine Testmail zur Überprüfung der E-Mail-Einstellungen - ' +
-            'kein echter Vorgang, keine echte Rechnungsnummer wurde dafür verbraucht.'
-        );
-        doc.end();
-        stream.on('finish', resolve);
-        stream.on('error', reject);
-    });
+// Baut die Anhänge nach der Auswahl. quelle.pdf(pfad, optionen) schreibt die
+// PDF ({} = wie im Absenderprofil, { eRechnung: true/false }), quelle.xrechnung()
+// liefert das XML. Bei einem Fehler werden angelegte Dateien wieder entfernt.
+async function _anhaengeErzeugen(auswahl, quelle) {
+    const anhaenge = [];
+    try {
+        if (auswahl.pdf !== 'keine') {
+            const sicher = quelle.dateiname.replace(/[^\w-]/g, '_');
+            const pfad = path.join(require('electron').app.getPath('temp'), `${sicher}-${Date.now()}.pdf`);
+            anhaenge.push({ filename: `${quelle.dateiname}.pdf`, path: pfad });
+            const optionen = auswahl.pdf === 'profil' ? {} : { eRechnung: auswahl.pdf === 'zugferd' };
+            await quelle.pdf(pfad, optionen);
+        }
+        if (auswahl.xrechnung) {
+            anhaenge.push({
+                filename: `${quelle.dateiname}-xrechnung.xml`,
+                content: quelle.xrechnung(),
+                contentType: 'application/xml'
+            });
+        }
+    } catch (err) {
+        _tempAufraeumen(anhaenge);
+        throw err;
+    }
+    return anhaenge;
 }
 
-async function testmailSenden(empfaenger, emailText) {
+// Anhänge mit Pfad sind immer temporäre PDFs aus _anhaengeErzeugen()
+function _tempAufraeumen(anhaenge) {
+    for (const a of anhaenge || []) {
+        if (a.path) fs.unlink(a.path, () => {});
+    }
+}
+
+// Testmail: dieselben Anhänge wie bei einer echten Rechnung, aber aus einer
+// Muster-Rechnung, die nur im Speicher besteht (siehe muster-rechnung.js) -
+// es wird nichts in die Datenbank geschrieben und keine Rechnungsnummer
+// verbraucht. anhaenge = aktuelle (auch noch nicht gespeicherte) Auswahl aus
+// den Einstellungen.
+async function testmailSenden(empfaenger, emailText, anhaenge) {
     if (!istSmtpKonfiguriert()) {
         return { ok: false, fehler: 'E-Mail-Versand ist noch nicht eingerichtet.' };
     }
     if (!empfaenger) {
         return { ok: false, fehler: 'Bitte eine Test-Empfängeradresse angeben.' };
+    }
+    let auswahl;
+    try {
+        auswahl = anhaenge ? anhaengePruefen(anhaenge) : getAnhaenge();
+    } catch (err) {
+        return { ok: false, fehler: err.message };
     }
 
     let smtp;
@@ -421,30 +458,41 @@ async function testmailSenden(empfaenger, emailText) {
         };
     }
 
+    const muster = musterRechnung();
     const musterWerte = {
-        firmenname: 'Beispiel-Firma',
-        kundenname: 'Max Mustermann',
-        rechnungsnummer: 'MUSTER-VORSCHAU',
-        rechnungsdatum: formatDatum(new Date().toISOString().slice(0, 10)),
-        betrag: '19,99 €'
+        firmenname: muster.invoice.profil_name,
+        kundenname: muster.invoice.kunde_name,
+        rechnungsnummer: muster.invoice.rechnungsnummer,
+        rechnungsdatum: formatDatum(muster.invoice.rechnungsdatum),
+        betrag: `${muster.invoice.summen.brutto.toFixed(2).replace('.', ',')} €`
     };
+    // „Wie im Absenderprofil“: E-Rechnung, sobald sie in einem Profil eingeschaltet ist
+    const zugferdImProfil = profiles.list().some((p) => eDaten.profil(p.id).aktiv);
 
-    const tempPfad = path.join(require('electron').app.getPath('temp'), `testmail-${Date.now()}.pdf`);
+    let anhaengeListe = [];
     try {
-        await _testPdfErzeugen(tempPfad);
+        anhaengeListe = await _anhaengeErzeugen(auswahl, {
+            dateiname: 'Beispiel-Rechnung',
+            pdf: (pfad, optionen) => {
+                const alsERechnung = optionen.eRechnung != null ? optionen.eRechnung : zugferdImProfil;
+                const xml = alsERechnung ? eRechnung.erzeugeXmlAus(muster, 'zugferd') : null;
+                return zeichneRechnungPdf({ invoice: muster.invoice, profile: muster.profil, customer: muster.kunde, xml }, pfad);
+            },
+            xrechnung: () => eRechnung.erzeugeXmlAus(muster, 'xrechnung')
+        });
         await _emailSenden(smtp, {
             empfaenger,
             absender: smtp.absenderEmail,
             betreff: 'Testmail: Rechnungsversand',
-            text: mitSoftwareZeile(_textRendern(emailText || getEmailText(), musterWerte)),
-            anhaenge: [{ filename: 'Beispiel-Rechnung.pdf', path: tempPfad }]
+            text: _textRendern(emailText || getEmailText(), musterWerte),
+            anhaenge: anhaengeListe
         });
-        return { ok: true, fehler: null };
+        return { ok: true, fehler: null, anhaenge: anhaengeListe.map((a) => a.filename) };
     } catch (err) {
         console.error('Testmail fehlgeschlagen (Code:', err.code, ')');
-        return { ok: false, fehler: _klassifiziereSmtpFehler(err) };
+        return { ok: false, fehler: err.pruefung ? err.message : _klassifiziereSmtpFehler(err) };
     } finally {
-        fs.unlink(tempPfad, () => {});
+        _tempAufraeumen(anhaengeListe);
     }
 }
 

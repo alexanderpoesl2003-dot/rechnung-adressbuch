@@ -1,4 +1,4 @@
-const { app, ipcMain, dialog, shell } = require('electron');
+const { app, ipcMain, dialog, shell, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -131,6 +131,20 @@ function handleGeschuetzt(channel, fn) {
 }
 
 function registerIpcHandlers() {
+    // Meldungen/Rückfragen der Oberfläche (ersetzen alert/confirm, die sonst
+    // den internen Projektnamen als Fenstertitel zeigen)
+    const meldung = (event, text, buttons) => dialog.showMessageBoxSync(BrowserWindow.fromWebContents(event.sender), {
+        type: 'none', title: 'AP Rechnungstool', message: String(text), buttons,
+        defaultId: 0, cancelId: buttons.length - 1, noLink: true
+    });
+    ipcMain.on('meldung:hinweis', (event, text) => {
+        meldung(event, text, ['OK']);
+        event.returnValue = true;
+    });
+    ipcMain.on('meldung:bestaetigen', (event, text) => {
+        event.returnValue = meldung(event, text, ['OK', 'Abbrechen']) === 0;
+    });
+
     // Absenderprofile
     handle('profiles:list', () => profiles.list());
     handle('profiles:get', (id) => profiles.get(id));
@@ -244,7 +258,7 @@ function registerIpcHandlers() {
     // rechnung-versand.js), save() ändert sensible Zugangsdaten -> Auth-Pflicht.
     handle('emailVersand:get', () => rechnungVersand.getEmailEinstellungen());
     handleAuth('emailVersand:save', (daten) => rechnungVersand.saveEmailEinstellungen(daten));
-    handle('emailVersand:testmail', (empfaenger, emailText) => rechnungVersand.testmailSenden(empfaenger, emailText));
+    handle('emailVersand:testmail', (empfaenger, emailText, anhaenge) => rechnungVersand.testmailSenden(empfaenger, emailText, anhaenge));
 
     // Artikel-Stammdaten
     handle('artikel:list', () => artikel.list());
