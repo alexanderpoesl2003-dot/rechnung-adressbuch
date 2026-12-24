@@ -1,0 +1,61 @@
+# Baut Windows- und Mac-Installer auf GitHub und legt sie als ENTWURF eines
+# Releases ab. Veröffentlicht wird erst, wenn der Entwurf auf GitHub von Hand
+# freigegeben wird (erst dann sehen installierte Programme das Update).
+#
+# Auslöser: Versionsmarke passend zur Version in package.json, z. B.
+#   git tag v0.8.0 && git push origin v0.8.0
+# oder von Hand unter „Actions“ → „Release bauen“ → „Run workflow“.
+name: Release bauen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            befehl: npm run dist -- --publish always -c.publish.releaseType=draft
+          - os: macos-latest
+            befehl: npm run dist:mac -- --publish always -c.publish.releaseType=draft
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versionsmarke passt zu package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "Marke ${GITHUB_REF_NAME} passt nicht zu package.json ($version)"; exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Bauen und als Release-Entwurf hochladen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Kein Zertifikat vorhanden - unsigniert bauen (wie bisher)
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: ${{ matrix.befehl }}
+
+      - name: Mac - Datenbankmodul ist für Intel (x64) gebaut
+        if: runner.os == 'macOS'
+        run: |
+          datei=$(find dist -path '*AP Rechnungstool.app*' -name better_sqlite3.node | head -1)
+          echo "$datei"; file "$datei"
+          file "$datei" | grep -q x86_64
