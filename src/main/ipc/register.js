@@ -52,7 +52,7 @@ async function bereiteEmailVor({ nummer, kontakt, betreffPrefix, renderFn, id })
     const betreff = `${betreffPrefix} ${nummer}`;
     const text = `Guten Tag,\n\nanbei erhalten Sie ${betreffPrefix.toLowerCase()} ${nummer} als PDF.\n` +
         `Die Datei wurde im Explorer geöffnet - bitte an diese E-Mail anhängen.\n\nMit freundlichen Grüßen`;
-    shell.openExternal(buildMailto(empfaenger, betreff, text));
+    shell.openExternal(buildMailto(empfaenger, betreff, rechnungVersand.mitSoftwareZeile(text)));
 
     return { pdfPfad, empfaenger };
 }

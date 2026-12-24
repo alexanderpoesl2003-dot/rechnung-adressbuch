@@ -350,7 +350,13 @@ function zeigeTextbausteinFormular(bereich, textBaustein) {
 // zentral für die ganze App (siehe Auftrag "E-Mail-Versand im
 // Rechnungstool") - genutzt vom "Per E-Mail senden"-Knopf bei Rechnungen.
 async function renderEmailVersandBereich(bereich) {
-    const { smtp, emailText, platzhalter } = await window.api.emailVersand.get();
+    const { smtp, emailText, platzhalter, anhaenge, softwareZeile } = await window.api.emailVersand.get();
+    const pdfArten = [
+        ['profil', 'PDF wie im Absenderprofil eingestellt', 'Mit E-Rechnung (ZUGFeRD), wenn sie im Absenderprofil eingeschaltet ist, sonst normale PDF.'],
+        ['normal', 'Normale PDF', ''],
+        ['zugferd', 'E-Rechnung als ZUGFeRD-PDF', 'Sieht aus wie die normale PDF, enthält aber zusätzlich die Rechnungsdaten zum automatischen Einlesen.'],
+        ['keine', 'Keine PDF', '']
+    ];
 
     bereich.innerHTML = '';
     bereich.appendChild(el(`
@@ -378,7 +384,20 @@ async function renderEmailVersandBereich(bereich) {
                 <label>E-Mail-Text
                     <textarea name="emailText" rows="8">${escapeHtml(emailText)}</textarea>
                 </label>
-                <p style="font-size:12px;color:#98a2b3;">Verfügbare Platzhalter: ${platzhalter.map((p) => `{${p}}`).join(', ')}</p>
+                <p style="font-size:12px;color:#98a2b3;">Verfügbare Platzhalter: ${platzhalter.map((p) => `{${p}}`).join(', ')}<br>
+                    Am Ende jeder E-Mail steht automatisch: „${escapeHtml(softwareZeile)}“</p>
+                <fieldset id="email-anhaenge" class="email-anhaenge">
+                    <legend>Diese Rechnungsarten an die E-Mail anhängen</legend>
+                    ${pdfArten.map(([wert, titel, info]) => `
+                    <label class="checkbox-zeile">
+                        <input type="radio" name="anhangPdf" value="${wert}" ${anhaenge.pdf === wert ? 'checked' : ''} />
+                        <span>${titel}${info ? `<small>${info}</small>` : ''}</span>
+                    </label>`).join('')}
+                    <label class="checkbox-zeile email-anhaenge-xml">
+                        <input type="checkbox" name="anhangXrechnung" ${anhaenge.xrechnung ? 'checked' : ''} />
+                        <span>Zusätzlich XRechnung (XML-Datei)<small>Für Behörden und Empfänger, die eine XRechnung verlangen.</small></span>
+                    </label>
+                </fieldset>
                 <div class="formular-aktionen">
                     <button type="submit" class="btn btn-primary">Speichern</button>
                 </div>
@@ -410,7 +429,11 @@ async function renderEmailVersandBereich(bereich) {
                     passwortLoeschen: form.passwortLoeschen ? form.passwortLoeschen.checked : false,
                     absenderEmail: form.absenderEmail.value.trim()
                 },
-                emailText: form.emailText.value
+                emailText: form.emailText.value,
+                anhaenge: {
+                    pdf: form.querySelector('[name="anhangPdf"]:checked').value,
+                    xrechnung: form.anhangXrechnung.checked
+                }
             });
             alert('E-Mail-Einstellungen wurden gespeichert.');
             renderEmailVersandBereich(bereich);

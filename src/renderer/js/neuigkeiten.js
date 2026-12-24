@@ -7,6 +7,13 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.8.1',
+        punkte: [
+            'Neu: In den Einstellungen unter „E-Mail-Versand“ legen Sie fest, welche Rechnungsarten an die E-Mail angehängt werden – normale PDF, E-Rechnung (ZUGFeRD-PDF) und/oder XRechnung.',
+            'Am Ende jeder E-Mail steht jetzt ein kurzer Hinweis mit Link zum AP Rechnungstool.'
+        ]
+    },
+    {
         version: '0.8.0',
         punkte: [
             'Neu: E-Rechnung – Rechnungen als ZUGFeRD-PDF (für Geschäftskunden) oder als XRechnung (für Behörden) speichern.',
