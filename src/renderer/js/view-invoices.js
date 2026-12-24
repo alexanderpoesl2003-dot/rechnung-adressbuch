@@ -205,12 +205,25 @@ async function renderInvoices(container, params) {
                 if (rechnung.bezahlt) {
                     await window.api.invoices.markBezahlt(id, { bezahlt: false });
                 } else {
-                    const betragEingabe = prompt('Erhaltener Betrag in €:', String(rechnung.summen.brutto));
+                    // Die Liste enthält keine Summen - Bruttobetrag aus der vollständigen Rechnung
+                    const vollstaendig = await window.api.invoices.get(id);
+                    const betragEingabe = await eingabeDialog({
+                        titel: `Rechnung ${rechnung.rechnungsnummer} als bezahlt markieren`,
+                        text: 'Erhaltener Betrag in €',
+                        typ: 'betrag',
+                        wert: EUR.format(vollstaendig.summen.brutto),
+                        okText: 'Als bezahlt markieren'
+                    });
                     if (betragEingabe === null) return;
+                    const betrag = parseBetrag(betragEingabe);
+                    if (Number.isNaN(betrag)) {
+                        showFehler('Bitte einen gültigen Betrag eingeben, z. B. 119,00.');
+                        return;
+                    }
                     await window.api.invoices.markBezahlt(id, {
                         bezahlt: true,
                         bezahltAm: heute(),
-                        bezahltBetrag: betragEingabe
+                        bezahltBetrag: betrag
                     });
                 }
                 renderInvoices(container);

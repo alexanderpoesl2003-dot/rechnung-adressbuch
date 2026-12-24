@@ -153,6 +153,44 @@ function summenHtml(summen) {
     `;
 }
 
+// Eingabefenster (Ersatz für prompt(), das es in Electron nicht gibt).
+// Liefert den eingegebenen Text oder null bei „Abbrechen“/Escape.
+function eingabeDialog({ titel, text = '', typ = 'text', wert = '', okText = 'OK' }) {
+    return new Promise((resolve) => {
+        const d = el(`<div class="dialog-hintergrund"><form class="dialog eingabe-dialog" role="dialog" aria-modal="true">
+            <h2>${escapeHtml(titel)}</h2>
+            <label>${escapeHtml(text)}
+                <input name="wert" type="${typ === 'password' ? 'password' : 'text'}" autocomplete="off"
+                    ${typ === 'betrag' ? 'inputmode="decimal"' : ''} value="${escapeHtml(wert)}" />
+            </label>
+            <div class="dialog-aktionen">
+                <button type="button" class="btn" data-aktion="abbrechen">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">${escapeHtml(okText)}</button>
+            </div>
+        </form></div>`);
+        const feld = d.querySelector('[name="wert"]');
+        const fertig = (ergebnis) => {
+            document.removeEventListener('keydown', escape, true);
+            d.remove();
+            resolve(ergebnis);
+        };
+        const escape = (e) => { if (e.key === 'Escape') { e.preventDefault(); fertig(null); } };
+        d.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); fertig(feld.value); });
+        d.querySelector('[data-aktion="abbrechen"]').addEventListener('click', () => fertig(null));
+        document.addEventListener('keydown', escape, true);
+        document.body.appendChild(d);
+        feld.focus();
+        feld.select();
+    });
+}
+
+// "12,50" / "1.234,50" / "12.5" -> Zahl, sonst NaN
+function parseBetrag(text) {
+    let t = String(text).trim().replace(/\s|€/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
 function showFehler(message) {
     const banner = el(`<div class="fehler-banner">${escapeHtml(message)}</div>`);
     document.body.appendChild(banner);

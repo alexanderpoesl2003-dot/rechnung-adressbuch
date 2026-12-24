@@ -158,7 +158,12 @@ async function renderEinstellungen(container) {
         });
 
         passwortBereich.querySelector('#btn-passwort-entfernen').addEventListener('click', async () => {
-            const aktuell = prompt('Aktuelles Passwort zur Bestätigung eingeben:');
+            const aktuell = await eingabeDialog({
+                titel: 'Passwortschutz entfernen',
+                text: 'Aktuelles Passwort zur Bestätigung',
+                typ: 'password',
+                okText: 'Passwortschutz entfernen'
+            });
             if (aktuell === null) return;
             try {
                 await window.api.settings.removePassword(aktuell);

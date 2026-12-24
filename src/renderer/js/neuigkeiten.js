@@ -11,7 +11,8 @@ const NEUIGKEITEN = [
         punkte: [
             'Die Testmail enthält jetzt eine Muster-Rechnung mit genau den Anhängen, die Sie unter „E-Mail-Versand“ ausgewählt haben – so sehen Sie vorab, was Ihre Kunden bekommen.',
             'Der Hinweis am Ende der E-Mails ist jetzt dezenter: klein und mit „AP Rechnungstool“ als Link.',
-            'Meldungsfenster tragen jetzt den Titel „AP Rechnungstool“.'
+            'Meldungsfenster tragen jetzt den Titel „AP Rechnungstool“.',
+            'Behoben: „Als bezahlt markieren“ und „Passwortschutz entfernen“ funktionieren wieder. Der volle Betrag ist vorausgefüllt – bei Teilzahlung einfach ändern (z. B. 119,50).'
         ]
     },
     {
