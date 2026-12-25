@@ -91,6 +91,9 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
 - Feste Kopie jeder per E-Mail versendeten Rechnung (Einstellungen → E-Mail-Versand,
   ab 0.9.1): eine oder mehrere Adressen (z. B. Buchhaltung oder Belegadresse eines
   Buchführungsprogramms) als CC oder BCC. Die Testmail geht bewusst nicht in Kopie.
+- Artikelstamm mit den MwSt-Sätzen aller Absenderprofile (ab 0.9.2): Artikel gehören
+  keinem Profil, daher bietet das Artikel-Formular jeden Satz aus irgendeinem Profil
+  einmal an (`mwstSaetze.alleProfile()`); 0 % und Kommazahlen werden korrekt gespeichert.
 - Meldungsfenster mit Titel „AP Rechnungstool“ (alert/confirm laufen über
   `meldung:hinweis`/`meldung:bestaetigen`, siehe `helpers.js`).
 - Mengeneinheit je Position und je Artikel (ab 0.8.0, UN/ECE-Codes, Liste in

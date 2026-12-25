@@ -36,7 +36,7 @@ async function renderArtikel(container, params) {
                 <td>${escapeHtml(a.artikel_nr)}</td>
                 <td>${escapeHtml(a.bezeichnung)}</td>
                 <td>${formatEur(a.verkaufspreis_netto)}</td>
-                <td>${a.mwst_satz}%</td>
+                <td>${formatSatzDe(a.mwst_satz)}%</td>
                 <td>${a.warenbestand != null ? a.warenbestand : '-'} ${unterBestand ? '<span class="status status-entwurf">niedrig</span>' : ''}</td>
                 <td>${a.mindestmenge != null ? a.mindestmenge : '-'}</td>
                 <td>
@@ -67,9 +67,13 @@ async function renderArtikel(container, params) {
 
 async function renderArtikelFormularSeite(container, artikel) {
     const einheitenListe = await window.api.einheiten.list();
+    // Artikel gehören zu keinem Profil: angeboten werden die MwSt-Sätze aller Absenderprofile
+    let mwstListe = await window.api.mwstSaetze.alle();
+    if (!mwstListe.length) mwstListe = [{ satz: 19, bezeichnung: 'Standard' }, { satz: 7, bezeichnung: 'ermäßigt' }];
+    const standardSatz = mwstListe.some((s) => Number(s.satz) === 19) ? 19 : mwstListe[0].satz;
     const a = artikel || {
         artikel_nr: '', bezeichnung: '', verkaufspreis_netto: 0, einkaufspreis_netto: '',
-        mwst_satz: 19, warenbestand: '', mindestmenge: ''
+        mwst_satz: standardSatz, warenbestand: '', mindestmenge: ''
     };
 
     container.innerHTML = '';
@@ -86,10 +90,8 @@ async function renderArtikelFormularSeite(container, artikel) {
                     <label>Verkaufspreis netto <input name="verkaufspreis_netto" type="number" step="0.01" value="${a.verkaufspreis_netto}" required /></label>
                     <label>Einkaufspreis netto <input name="einkaufspreis_netto" type="number" step="0.01" value="${a.einkaufspreis_netto ?? ''}" /></label>
                     <label>MwSt-Satz
-                        <select name="mwst_satz">
-                            <option value="19" ${Number(a.mwst_satz) === 19 ? 'selected' : ''}>19%</option>
-                            <option value="7" ${Number(a.mwst_satz) === 7 ? 'selected' : ''}>7%</option>
-                        </select>
+                        <select name="mwst_satz" id="artikel-mwst">${baueMwstOptionsHtml(mwstListe, a.mwst_satz)}</select>
+                        <small style="font-size:12px;color:#98a2b3;font-weight:normal;">Sätze aus Ihren Absenderprofilen – neue Sätze legen Sie dort an.</small>
                     </label>
                     <label>Mengeneinheit
                         <select name="einheit">${baueEinheitenOptionsHtml(einheitenListe, a.einheit)}</select>

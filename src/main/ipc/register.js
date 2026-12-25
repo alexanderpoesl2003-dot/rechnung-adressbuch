@@ -443,6 +443,7 @@ function registerIpcHandlers() {
 
     // MwSt-Sätze je Profil
     handle('mwstSaetze:list', (profileId) => mwstSaetze.list(profileId));
+    handle('mwstSaetze:alle', () => mwstSaetze.alleProfile());
     handleGeschuetzt('mwstSaetze:create', (profileId, data) => mwstSaetze.create(profileId, data));
     handleGeschuetzt('mwstSaetze:remove', (id) => mwstSaetze.remove(id));
 

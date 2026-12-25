@@ -7,6 +7,13 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.9.2',
+        punkte: [
+            'Im Artikelstamm stehen jetzt alle MwSt-Sätze zur Auswahl, die Sie in Ihren Absenderprofilen angelegt haben – zum Beispiel auch 0 % oder 7,8 %.',
+            'Behoben: Ein Artikel mit 0 % MwSt wurde bisher mit 19 % gespeichert.'
+        ]
+    },
+    {
         version: '0.9.1',
         punkte: [
             'Neu: Jede per E-Mail versendete Rechnung kann automatisch in Kopie an eine feste Adresse gehen – zum Beispiel an Ihre Buchhaltung oder Ihr Buchführungsprogramm. Einmal einrichten unter Einstellungen → E-Mail-Versand.',

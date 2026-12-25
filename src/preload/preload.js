@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld('api', {
     },
     mwstSaetze: {
         list: (profileId) => invoke('mwstSaetze:list', profileId),
+        alle: () => invoke('mwstSaetze:alle'),
         create: (profileId, data) => invoke('mwstSaetze:create', profileId, data),
         remove: (id) => invoke('mwstSaetze:remove', id)
     },

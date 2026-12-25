@@ -12,6 +12,23 @@ function list(senderProfileId) {
         .all(senderProfileId);
 }
 
+// Alle Sätze aus allen Absenderprofilen, je Satz einmal (für Artikel, die
+// keinem Profil zugeordnet sind). Unterschiedliche Bezeichnungen desselben
+// Satzes werden mit „/“ zusammengefasst.
+function alleProfile() {
+    const zeilen = getDb()
+        .prepare('SELECT satz, bezeichnung FROM mwst_saetze ORDER BY satz, sender_profile_id')
+        .all();
+    const nachSatz = new Map();
+    for (const z of zeilen) {
+        const eintrag = nachSatz.get(z.satz) || { satz: z.satz, namen: [] };
+        const name = (z.bezeichnung || '').trim();
+        if (name && !eintrag.namen.includes(name)) eintrag.namen.push(name);
+        nachSatz.set(z.satz, eintrag);
+    }
+    return [...nachSatz.values()].map((e) => ({ satz: e.satz, bezeichnung: e.namen.join(' / ') || null }));
+}
+
 function create(senderProfileId, data) {
     const stmt = getDb().prepare(`
         INSERT INTO mwst_saetze (sender_profile_id, satz, bezeichnung) VALUES (?, ?, ?)
@@ -41,4 +58,4 @@ function seedFuerProfil(senderProfileId) {
     }
 }
 
-module.exports = { list, create, remove, seedFuerProfil };
+module.exports = { list, alleProfile, create, remove, seedFuerProfil };

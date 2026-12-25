@@ -49,6 +49,14 @@ function remove(id) {
     getDb().prepare('DELETE FROM artikel WHERE id = ?').run(id);
 }
 
+// Leer = 19 %; 0 % ist ein gültiger Satz (früher wurde er zu 19 %)
+function mwstSatz(wert) {
+    if (wert === '' || wert == null) return 19;
+    const satz = Number(String(wert).replace(',', '.'));
+    if (!Number.isFinite(satz) || satz < 0 || satz > 100) throw new Error('Ungültiger MwSt-Satz.');
+    return satz;
+}
+
 function normalize(data) {
     return {
         artikel_nr: data.artikel_nr,
@@ -57,7 +65,7 @@ function normalize(data) {
         einkaufspreis_netto: data.einkaufspreis_netto === '' || data.einkaufspreis_netto == null
             ? null
             : Number(data.einkaufspreis_netto),
-        mwst_satz: Number(data.mwst_satz) || 19,
+        mwst_satz: mwstSatz(data.mwst_satz),
         warenbestand: data.warenbestand === '' || data.warenbestand == null ? null : Number(data.warenbestand),
         mindestmenge: data.mindestmenge === '' || data.mindestmenge == null ? null : Number(data.mindestmenge)
     };
