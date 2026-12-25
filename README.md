@@ -88,6 +88,9 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   nicht änderbaren Hinweis mit Link zur Software (HTML-Teil: „AP Rechnungstool“
   als Link, Textteil: Adresse ausgeschrieben; `SOFTWARE_LINK` in
   `rechnung-versand.js`).
+- Feste Kopie jeder per E-Mail versendeten Rechnung (Einstellungen → E-Mail-Versand,
+  ab 0.9.1): eine oder mehrere Adressen (z. B. Buchhaltung oder Belegadresse eines
+  Buchführungsprogramms) als CC oder BCC. Die Testmail geht bewusst nicht in Kopie.
 - Meldungsfenster mit Titel „AP Rechnungstool“ (alert/confirm laufen über
   `meldung:hinweis`/`meldung:bestaetigen`, siehe `helpers.js`).
 - Mengeneinheit je Position und je Artikel (ab 0.8.0, UN/ECE-Codes, Liste in

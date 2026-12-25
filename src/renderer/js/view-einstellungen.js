@@ -369,7 +369,7 @@ function zeigeTextbausteinFormular(bereich, textBaustein) {
 // zentral für die ganze App (siehe Auftrag "E-Mail-Versand im
 // Rechnungstool") - genutzt vom "Per E-Mail senden"-Knopf bei Rechnungen.
 async function renderEmailVersandBereich(bereich) {
-    const { smtp, emailText, platzhalter, anhaenge, softwareName, softwareLink } = await window.api.emailVersand.get();
+    const { smtp, emailText, platzhalter, anhaenge, kopie, softwareName, softwareLink } = await window.api.emailVersand.get();
     const pdfArten = [
         ['profil', 'PDF wie im Absenderprofil eingestellt', 'Mit E-Rechnung (ZUGFeRD), wenn sie im Absenderprofil eingeschaltet ist, sonst normale PDF.'],
         ['normal', 'Normale PDF', ''],
@@ -417,6 +417,21 @@ async function renderEmailVersandBereich(bereich) {
                         <span>Zusätzlich XRechnung (XML-Datei)<small>Für Behörden und Empfänger, die eine XRechnung verlangen.</small></span>
                     </label>
                 </fieldset>
+                <fieldset id="email-kopie" class="email-anhaenge">
+                    <legend>Jede Rechnung zusätzlich in Kopie an</legend>
+                    <label>E-Mail-Adresse(n)
+                        <input name="kopieAdressen" value="${escapeHtml(kopie.adressen)}" placeholder="z.B. buchhaltung@beispiel.de" />
+                    </label>
+                    <small>Zum Beispiel an Ihre Buchhaltung, Ihren Steuerberater oder die Belegadresse Ihres Buchführungsprogramms. Mehrere Adressen mit Komma trennen. Leer lassen = keine Kopie.</small>
+                    <label class="checkbox-zeile">
+                        <input type="radio" name="kopieArt" value="cc" ${kopie.art !== 'bcc' ? 'checked' : ''} />
+                        <span>Kopie (CC)<small>Der Kunde sieht, wer die Rechnung zusätzlich bekommt.</small></span>
+                    </label>
+                    <label class="checkbox-zeile">
+                        <input type="radio" name="kopieArt" value="bcc" ${kopie.art === 'bcc' ? 'checked' : ''} />
+                        <span>Blindkopie (BCC)<small>Der Kunde sieht die Kopie-Adresse nicht – meist die bessere Wahl für ein Buchführungsprogramm.</small></span>
+                    </label>
+                </fieldset>
                 <div class="formular-aktionen">
                     <button type="submit" class="btn btn-primary">Speichern</button>
                 </div>
@@ -428,6 +443,7 @@ async function renderEmailVersandBereich(bereich) {
                 </label>
                 <button type="button" class="btn" id="btn-testmail-senden">Testmail senden</button>
             </div>
+            <p style="font-size:12px;color:#98a2b3;max-width:480px;">Die Testmail geht nur an die Adresse oben, nicht an die Kopie-Adresse – so landet keine Muster-Rechnung in Ihrer Buchhaltung.</p>
         </div>
     `));
 
@@ -458,7 +474,11 @@ async function renderEmailVersandBereich(bereich) {
                     absenderEmail: form.absenderEmail.value.trim()
                 },
                 emailText: form.emailText.value,
-                anhaenge: anhangAuswahl()
+                anhaenge: anhangAuswahl(),
+                kopie: {
+                    adressen: form.kopieAdressen.value.trim(),
+                    art: form.querySelector('[name="kopieArt"]:checked').value
+                }
             });
             alert('E-Mail-Einstellungen wurden gespeichert.');
             renderEmailVersandBereich(bereich);

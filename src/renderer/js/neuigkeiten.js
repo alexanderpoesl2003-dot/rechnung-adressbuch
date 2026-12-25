@@ -7,6 +7,13 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.9.1',
+        punkte: [
+            'Neu: Jede per E-Mail versendete Rechnung kann automatisch in Kopie an eine feste Adresse gehen – zum Beispiel an Ihre Buchhaltung oder Ihr Buchführungsprogramm. Einmal einrichten unter Einstellungen → E-Mail-Versand.',
+            'Wählbar als sichtbare Kopie (CC) oder als Blindkopie (BCC), die Ihr Kunde nicht sieht.'
+        ]
+    },
+    {
         version: '0.9.0',
         tour: 'chat',
         punkte: [

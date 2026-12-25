@@ -52,6 +52,14 @@ const ANHAENGE_SCHLUESSEL = 'email_anhaenge';
 const PDF_ARTEN = ['profil', 'normal', 'zugferd', 'keine'];
 const STANDARD_ANHAENGE = { pdf: 'profil', xrechnung: false };
 
+// Feste Kopie jeder versendeten Rechnung (ab 0.9.1), z. B. an die Buchhaltung
+// oder das Buchführungsprogramm. adressen: eine oder mehrere Adressen (durch
+// Komma getrennt), art: 'cc' (für den Kunden sichtbar) oder 'bcc' (Blindkopie).
+const KOPIE_SCHLUESSEL = 'email_kopie';
+const KOPIE_ARTEN = ['cc', 'bcc'];
+const STANDARD_KOPIE = { adressen: '', art: 'cc' };
+const EMAIL_MUSTER = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
 const STANDARD_EMAIL_TEXT =
     'Guten Tag,\n\n' +
     'anbei erhalten Sie die Rechnung {rechnungsnummer} von {firmenname} über {betrag}.\n\n' +
@@ -208,16 +216,51 @@ function saveAnhaenge(anhaenge) {
     settings.setWert(ANHAENGE_SCHLUESSEL, JSON.stringify(anhaengePruefen(anhaenge)));
 }
 
+// Zerlegt die Eingabe in einzelne Adressen (Komma, Semikolon oder
+// Zeilenumbruch) und wirft bei einer ungültigen Adresse mit verständlichem Text.
+function kopieAdressenListe(eingabe) {
+    const liste = String(eingabe || '').split(/[,;\n]/).map((a) => a.trim()).filter(Boolean);
+    for (const adresse of liste) {
+        if (!EMAIL_MUSTER.test(adresse)) {
+            throw new Error(`„${adresse}“ ist keine gültige E-Mail-Adresse für die Kopie.`);
+        }
+    }
+    return [...new Set(liste)];
+}
+
+function kopiePruefen(kopie) {
+    const art = kopie && kopie.art;
+    if (!KOPIE_ARTEN.includes(art)) throw new Error('Unbekannte Art der Kopie.');
+    return { adressen: kopieAdressenListe(kopie.adressen).join(', '), art };
+}
+
+function getKopie() {
+    try {
+        const gespeichert = JSON.parse(settings.getWert(KOPIE_SCHLUESSEL) || 'null');
+        if (gespeichert && KOPIE_ARTEN.includes(gespeichert.art)) {
+            return { adressen: String(gespeichert.adressen || ''), art: gespeichert.art };
+        }
+    } catch (err) { /* unlesbarer Wert -> keine Kopie */ }
+    return { ...STANDARD_KOPIE };
+}
+
+function saveKopie(kopie) {
+    settings.setWert(KOPIE_SCHLUESSEL, JSON.stringify(kopiePruefen(kopie)));
+}
+
 function getEmailEinstellungen() {
     return {
         smtp: getSmtpEinstellungen(), emailText: getEmailText(), platzhalter: VERFUEGBARE_PLATZHALTER,
-        anhaenge: getAnhaenge(), softwareName: SOFTWARE_NAME, softwareLink: SOFTWARE_LINK
+        anhaenge: getAnhaenge(), kopie: getKopie(), softwareName: SOFTWARE_NAME, softwareLink: SOFTWARE_LINK
     };
 }
 
-function saveEmailEinstellungen({ smtp, emailText, anhaenge }) {
+function saveEmailEinstellungen({ smtp, emailText, anhaenge, kopie }) {
     // Zuerst prüfen, damit eine ungültige Auswahl nichts halb speichert
+    if (anhaenge !== undefined) anhaengePruefen(anhaenge);
+    if (kopie !== undefined) kopiePruefen(kopie);
     if (anhaenge !== undefined) saveAnhaenge(anhaenge);
+    if (kopie !== undefined) saveKopie(kopie);
     if (smtp) saveSmtpEinstellungen(smtp);
     if (emailText !== undefined) saveEmailText(emailText);
     return getEmailEinstellungen();
@@ -284,12 +327,13 @@ function _platzhalterWerte(invoice) {
     };
 }
 
-async function _emailSenden(smtp, { empfaenger, absender, betreff, text, anhaenge }) {
+async function _emailSenden(smtp, { empfaenger, absender, betreff, text, anhaenge, kopie }) {
     const transporter = _transporter(smtp);
     try {
         await transporter.sendMail({
             from: absender,
             to: empfaenger,
+            ...(kopie && kopie.adressen.length ? { [kopie.art]: kopie.adressen } : {}),
             subject: betreff,
             text: mitSoftwareZeile(text),
             html: alsHtmlMitSoftwareZeile(text),
@@ -383,15 +427,24 @@ async function rechnungPerEmailSenden(invoiceId, renderInvoicePdfFn) {
         throw err;
     }
 
+    // Feste Kopie aus den Einstellungen; die Empfängeradresse selbst nicht doppelt
+    const kopieEinstellung = getKopie();
+    const kopie = {
+        art: kopieEinstellung.art,
+        adressen: kopieAdressenListe(kopieEinstellung.adressen)
+            .filter((a) => a.toLowerCase() !== empfaenger.toLowerCase())
+    };
+
     try {
         await _emailSenden(smtp, {
             empfaenger,
             absender,
             betreff: `Rechnung ${invoice.rechnungsnummer} von ${invoice.profil_name}`,
             text: _textRendern(getEmailText(), _platzhalterWerte(invoice)),
-            anhaenge
+            anhaenge,
+            kopie
         });
-        return { versendet: true, empfaenger, fehler: null };
+        return { versendet: true, empfaenger, kopie: kopie.adressen, fehler: null };
     } catch (err) {
         console.error('Rechnungsversand fehlgeschlagen (Code:', err.code, ')');
         return { versendet: false, empfaenger, fehler: _klassifiziereSmtpFehler(err) };
@@ -438,7 +491,8 @@ function _tempAufraeumen(anhaenge) {
 // Muster-Rechnung, die nur im Speicher besteht (siehe muster-rechnung.js) -
 // es wird nichts in die Datenbank geschrieben und keine Rechnungsnummer
 // verbraucht. anhaenge = aktuelle (auch noch nicht gespeicherte) Auswahl aus
-// den Einstellungen.
+// den Einstellungen. Die feste Kopie bekommt die Testmail bewusst nicht, damit
+// keine Muster-Rechnung in der Buchhaltung landet.
 async function testmailSenden(empfaenger, emailText, anhaenge) {
     if (!istSmtpKonfiguriert()) {
         return { ok: false, fehler: 'E-Mail-Versand ist noch nicht eingerichtet.' };
@@ -512,6 +566,7 @@ module.exports = {
     testmailSenden,
     migriereSmtpPasswortFallsNoetig,
     getAnhaenge,
+    getKopie,
     mitSoftwareZeile,
     VERFUEGBARE_PLATZHALTER
 };
