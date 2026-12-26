@@ -2,6 +2,13 @@ const { app, dialog, shell } = require('electron');
 
 const DOWNLOAD_SEITE = 'https://ap-services-online.de/software/rechnungssoftware';
 
+// Microsoft-Store-Fassung (MSIX): Updates installiert ausschließlich der Store.
+// Die eigene Update-Funktion bleibt dort aus (Store-Richtlinie; ein MSIX-Paket
+// kann sich auch gar nicht selbst überschreiben).
+function istStoreVersion() {
+    return process.windowsStore === true;
+}
+
 let autoUpdaterInstanz = null;
 
 // Liefert den (einmalig konfigurierten) autoUpdater. Sowohl der automatische
@@ -68,6 +75,7 @@ function getAutoUpdater() {
 // dort konfigurierten Provider (GitHub) veröffentlicht werden - siehe README.
 function checkForUpdates() {
     if (!app.isPackaged) return; // Im Entwicklungsmodus (npm start) gibt es keinen Update-Feed
+    if (istStoreVersion()) return;
 
     getAutoUpdater().checkForUpdatesAndNotify().catch((err) => {
         console.error('Update-Prüfung fehlgeschlagen:', err.message);
@@ -80,6 +88,11 @@ function checkForUpdates() {
 function checkForUpdatesManuell() {
     if (!app.isPackaged) {
         return Promise.resolve({ status: 'dev-mode' });
+    }
+    if (istStoreVersion()) {
+        // Öffnet „Downloads und Updates“ der Store-App, dort lässt sich sofort prüfen
+        shell.openExternal('ms-windows-store://downloadsandupdates').catch(() => {});
+        return Promise.resolve({ status: 'store' });
     }
 
     const updater = getAutoUpdater();
@@ -105,4 +118,4 @@ function checkForUpdatesManuell() {
     });
 }
 
-module.exports = { checkForUpdates, checkForUpdatesManuell };
+module.exports = { checkForUpdates, checkForUpdatesManuell, istStoreVersion };

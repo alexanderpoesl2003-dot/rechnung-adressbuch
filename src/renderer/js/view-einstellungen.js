@@ -116,6 +116,8 @@ async function renderEinstellungen(container, params = {}) {
                 alert(`Update auf Version ${result.version} gefunden - wird im Hintergrund heruntergeladen. Du wirst benachrichtigt, sobald neu gestartet werden kann.`);
             } else if (result.status === 'not-available') {
                 alert('Kein Update verfügbar - du verwendest bereits die neueste Version.');
+            } else if (result.status === 'store') {
+                alert('Diese Version stammt aus dem Microsoft Store und wird automatisch über den Store aktualisiert. Der Store wurde geöffnet – unter „Downloads und Updates“ können Sie sofort nach Updates suchen.');
             } else if (result.status === 'dev-mode') {
                 alert('Im Entwicklungsmodus (npm start) ist keine Update-Prüfung möglich.');
             } else {

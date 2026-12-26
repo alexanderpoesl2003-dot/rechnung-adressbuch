@@ -137,7 +137,16 @@ angerührt – der NSIS-Installer ist zusätzlich explizit mit
 `deleteAppDataOnUninstall: false` konfiguriert (`package.json`), sodass auch
 eine Deinstallation die Daten nicht löscht.
 
+Die Microsoft-Store-Fassung (MSIX) nutzt denselben Ordner; das Paket-Manifest
+schaltet dafür die Dateisystem-Virtualisierung ab, damit Windows die Daten
+nicht in einen privaten Paketordner umleitet und bei der Deinstallation löscht
+(siehe `docs/MICROSOFT-STORE.md`).
+
 ## Auto-Update
+
+**Microsoft-Store-Fassung:** keine eigene Update-Prüfung – Updates kommen
+ausschließlich über den Store (`process.windowsStore`). Bau und Einreichung:
+`docs/MICROSOFT-STORE.md`.
 
 Die App prüft beim Start automatisch (nur im installierten/gepackten Zustand,
 nicht bei `npm start`) über `electron-updater` auf neue Versionen, lädt sie im

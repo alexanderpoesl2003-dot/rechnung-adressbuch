@@ -1,0 +1,103 @@
+# Baut die Microsoft-Store-Fassung (MSIX) - getrennt vom Website-Release (release.yml).
+#
+# Auslöser: dieselbe Versionsmarke wie das Website-Release (v*), Pushes auf den Branch
+# microsoft-store oder von Hand unter „Actions“ → „Microsoft Store bauen“.
+# Ergebnis (Artefakt „msix-<version>“):
+#   AP-Rechnungstool-Store-<version>.msix       -> im Partner Center hochladen (Store signiert)
+#   AP-Rechnungstool-Store-<version>-Test.msix  -> zum Ausprobieren ohne Store, dazu
+#   AP-Rechnungstool-Testzertifikat.cer            (Zertifikat vorher installieren, siehe docs/MICROSOFT-STORE.md)
+# Die Store-Identität kommt aus den Repository-Variablen MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
+# MSSTORE_PUBLISHER_NAME (Partner Center → Produktidentität). Ohne sie entsteht nur ein Probepaket.
+name: Microsoft Store bauen
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['microsoft-store']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: App bauen (ohne Installer)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run prep:win-native
+          npx electron-builder --win dir --publish never
+
+      - name: MSIX für den Store
+        env:
+          MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          MSSTORE_PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME }}
+          MSSTORE_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art store
+
+      - name: MSIX zum Testen (selbst signiert)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art test
+
+      - name: Probelauf - installieren, starten, Datenordner prüfen
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Certificate -FilePath dist/msix/AP-Rechnungstool-Testzertifikat.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
+          Add-AppxPackage -Path $msix.FullName
+          $p = Get-AppxPackage -Name 'APHandel.APRechnungstool.Test'
+          Write-Host "Installiert: $($p.PackageFullName)"
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!APRechnungstool"
+          Start-Sleep -Seconds 40
+          $laeuft = Get-Process | Where-Object { $_.Path -like "*$($p.PackageFamilyName.Split('_')[0])*" }
+          if (-not $laeuft) { throw 'Die App läuft nach dem Start nicht.' }
+          # Daten müssen im echten AppData liegen (nicht virtualisiert, überstehen eine Deinstallation)
+          $echt = Get-ChildItem $env:APPDATA -Recurse -Filter 'rechnung-adressbuch.sqlite' -ErrorAction SilentlyContinue
+          $privat = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)") -Recurse -Filter 'rechnung-adressbuch.sqlite' -ErrorAction SilentlyContinue
+          Write-Host "Datenbank im echten AppData: $($echt.FullName)"
+          Write-Host "Datenbank im privaten Paketordner: $($privat.FullName)"
+          if (-not $echt -or $privat) { throw 'Datenbank liegt nicht im echten AppData-Ordner.' }
+          $laeuft | Stop-Process -Force
+          Remove-AppxPackage -Package $p.PackageFullName
+          if (-not (Test-Path $echt.FullName)) { throw 'Datenbank wurde bei der Deinstallation gelöscht.' }
+          Write-Host 'Probelauf bestanden: App startet, Daten im echten AppData, Deinstallation lässt Daten stehen.'
+
+      - name: Windows App Certification Kit (Hinweise, nicht blockierend)
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: powershell
+        run: |
+          $appcert = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
+          if (-not (Test-Path $appcert)) { Write-Host 'Certification Kit auf diesem Rechner nicht vorhanden.'; exit 0 }
+          $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
+          & $appcert reset
+          & $appcert test -appxpackagepath $msix.FullName -reportoutputpath dist/msix/wack-bericht.xml
+          if (Test-Path dist/msix/wack-bericht.xml) { Select-String -Path dist/msix/wack-bericht.xml -Pattern 'OVERALL_RESULT' }
+
+      - name: Version ermitteln
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msix-${{ steps.v.outputs.version }}
+          path: |
+            dist/msix/*.msix
+            dist/msix/*.cer
+            dist/msix/wack-bericht.xml
+          if-no-files-found: error

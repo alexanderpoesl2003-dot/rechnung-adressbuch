@@ -73,3 +73,11 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 - Funktionsliste in `README.md` ergänzen.
 - Veröffentlichte Funktionsliste auf der AP-Services-Website (`software_daten.py`) nur mit
   tatsächlich vorhandenen Funktionen pflegen.
+
+### 8. Drei Fassungen: Windows-Website, macOS-Website, Microsoft Store
+- Alle drei entstehen aus demselben Code und derselben Version; die Marke `v<version>` startet
+  `release.yml` (Website, Entwurf) und `msix.yml` (Store-Paket als Artefakt).
+- Store-Fassung erkennen: `process.windowsStore` – dort keine eigene Update-Funktion und keine
+  Hinweise auf Installer-Downloads für Updates.
+- Datenordner bleibt in allen Fassungen `app.getPath('userData')`; nie in den Paketordner schreiben.
+- Einreichung im Partner Center erfolgt von Hand: `docs/MICROSOFT-STORE.md`.
