@@ -120,6 +120,14 @@ contextBridge.exposeInMainWorld('api', {
         autoEinstellungenSave: (daten) => invoke('backup:autoEinstellungenSave', daten),
         autoVerzeichnisWaehlen: () => invoke('backup:autoVerzeichnisWaehlen')
     },
+    datenablage: {
+        status: () => invoke('datenablage:status'),
+        ordnerWaehlen: () => invoke('datenablage:ordnerWaehlen'),
+        wechseln: (ordner, modus) => invoke('datenablage:wechseln', ordner, modus),
+        standard: () => invoke('datenablage:standard'),
+        direktUebernehmen: () => invoke('datenablage:direktUebernehmen'),
+        oeffnen: () => invoke('datenablage:oeffnen')
+    },
     mwstSaetze: {
         list: (profileId) => invoke('mwstSaetze:list', profileId),
         alle: () => invoke('mwstSaetze:alle'),
@@ -135,7 +143,8 @@ contextBridge.exposeInMainWorld('api', {
     lizenz: {
         status: () => invoke('lizenz:status'),
         einloesen: (schluessel) => invoke('lizenz:einloesen', schluessel),
-        aktivieren: () => invoke('lizenz:aktivieren')
+        aktivieren: () => invoke('lizenz:aktivieren'),
+        kaufen: () => invoke('lizenz:kaufen')
     },
     onlineAdressbuch: {
         status: () => invoke('onlineAdressbuch:status'),

@@ -2,28 +2,24 @@
 <!--
   Paket-Manifest der Microsoft-Store-Fassung (MSIX). Wird von scripts/msix-bauen.ps1 befüllt:
   {{IDENTITY_NAME}}, {{PUBLISHER}}, {{PUBLISHER_NAME}} stammen aus dem Partner Center
-  (Produktidentität), {{VERSION}} aus package.json (+ ".0").
+  (Produktidentität), {{VERSION}} aus package.json (+ ".0"), {{ERWEITERUNGEN}} nur im Testpaket.
 
-  FileSystemWriteVirtualization = disabled (mit der Fähigkeit unvirtualizedResources):
-  Die Store-Fassung schreibt ihre Daten wie die Website-Fassung in den echten Ordner
-  %APPDATA%\<App-Name>. Ohne diese Einstellung leitet Windows neu angelegte Dateien in einen
-  privaten Paketordner um und LÖSCHT sie bei der Deinstallation - also auch die Rechnungen.
-  So bleiben die Daten bei Deinstallation und beim Wechsel zwischen Store- und Website-Fassung
-  erhalten.
+  Keine eingeschränkten Fähigkeiten außer runFullTrust (für jede Desktop-App nötig). Die Daten
+  liegen deshalb NICHT in AppData (dort würde Windows sie bei der Deinstallation löschen), sondern
+  in %USERPROFILE%\AP Rechnungstool bzw. einem selbst gewählten Ordner - siehe
+  src/main/datenablage.js.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap rescap desktop6">
+  IgnorableNamespaces="uap uap5 rescap">
   <Identity Name="{{IDENTITY_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>{{DISPLAY_NAME}}</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_NAME}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
@@ -34,7 +30,6 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
   <Applications>
     <Application Id="APRechnungstool" Executable="{{EXECUTABLE}}" EntryPoint="Windows.FullTrustApplication">
@@ -45,7 +40,7 @@
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
-      </uap:VisualElements>
+      </uap:VisualElements>{{ERWEITERUNGEN}}
     </Application>
   </Applications>
 </Package>

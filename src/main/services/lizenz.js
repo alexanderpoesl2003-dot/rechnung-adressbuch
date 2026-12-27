@@ -102,6 +102,8 @@ const WIDERRUF_SCHLUESSEL = 'lizenz_widerruf';
 const TAG_MS = 1000 * 60 * 60 * 24;
 
 const KONTAKT_EMAIL = 'ap-handel@gmx.de';
+// Kaufseite (Website-Shop, Zahlung über Stripe) - wird im Browser geöffnet.
+const KAUF_URL = 'https://ap-services-online.de/software/rechnungssoftware/kaufen';
 
 // 32 gut unterscheidbare Zeichen (keine 0/O- oder 1/I-Verwechslungsgefahr),
 // eigenes Alphabet statt RFC4648-Base32 - einfacher zu implementieren, da
@@ -532,9 +534,9 @@ function requireLizenz() {
             anderer_rechner: FEHLERTEXTE.bereits_aktiviert,
             aktivierung_noetig: 'Ihre Lizenz muss einmalig online aktiviert werden (Einstellungen -> Produktschlüssel).'
         };
-        throw new Error(texte[status.grund]
+        throw new Error(`Nur-Lese-Modus: ${texte[status.grund]
             || 'Der Testzeitraum ist abgelaufen. Bitte geben Sie einen gültigen Produktschlüssel ein '
-            + '(Einstellungen -> Produktschlüssel).');
+            + '(Einstellungen -> Produktschlüssel).'} Ihre vorhandenen Daten können Sie weiterhin ansehen, drucken, exportieren und sichern.`);
     }
 }
 
@@ -558,6 +560,7 @@ module.exports = {
     istVollversion,
     chatToken,
     KONTAKT_EMAIL,
+    KAUF_URL,
     lizenzstatus,
     schluesselEinloesen,
     gespeichertenSchluesselAktivieren,

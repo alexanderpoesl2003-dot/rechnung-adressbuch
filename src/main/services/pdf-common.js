@@ -1,5 +1,6 @@
-const fs = require('fs');
 const { EINHEITEN } = require('../models/einheiten');
+
+const { logoPfadAufloesen } = require('../datenablage');
 
 const EINHEIT_KURZ = new Map(EINHEITEN.map((e) => [e.code, e.kurz]));
 
@@ -32,10 +33,12 @@ function drawBriefkopf(doc, profile) {
             width: SEITENBREITE_NUTZBAR - LOGO_BREITE - 15
         });
 
-    if (profile.logo_pfad && fs.existsSync(profile.logo_pfad)) {
+    // Nach Ordnerwechsel/Übernahme liegt das Logo im logos-Ordner der aktuellen Ablage (datenablage.js)
+    const logo = profile.logo_pfad ? logoPfadAufloesen(profile.logo_pfad, require('../db').getUserDataDir()) : null;
+    if (logo) {
         try {
             doc.image(
-                profile.logo_pfad,
+                logo,
                 PAGE_MARGIN + SEITENBREITE_NUTZBAR - LOGO_BREITE,
                 PAGE_MARGIN,
                 { fit: [LOGO_BREITE, LOGO_HOEHE] }

@@ -23,7 +23,9 @@ const { extractEmail, buildMailto } = require('../services/email');
 const rechnungVersand = require('../services/rechnung-versand');
 const lizenz = require('../services/lizenz');
 const { oeffneVorschauFenster, druckePdf } = require('../pdf-fenster');
-const { getLogosDir } = require('../db');
+const { getLogosDir, getDb, getUserDataDir } = require('../db');
+const datenablage = require('../datenablage');
+const datenordner = require('../services/datenordner');
 const { checkForUpdatesManuell } = require('../updater');
 const textBausteine = require('../models/text-bausteine');
 const onlineAdressbuch = require('../services/online-adressbuch');
@@ -415,19 +417,66 @@ function registerIpcHandlers() {
             properties: ['openDirectory', 'createDirectory']
         });
         if (result.canceled || result.filePaths.length === 0) return null;
+        // Store-Fassung: Backups in AppData würden bei der Deinstallation mit gelöscht
+        if (datenablage.ordnerPruefen(result.filePaths[0]).includes('appdata')) {
+            throw new Error('Ordner innerhalb von „AppData“ sind in der Microsoft-Store-Version nicht dauerhaft: Windows löscht sie bei '
+                + 'der Deinstallation. Bitte wählen Sie für Backups einen anderen Ordner, am besten auf einem externen Laufwerk.');
+        }
         return result.filePaths[0];
     });
 
+    // Datenspeicherort (siehe datenablage.js und services/datenordner.js)
+    handle('datenablage:status', () => ({
+        ...datenablage.status(),
+        ordner: getUserDataDir(),
+        standardHatDaten: datenablage.dbVorhanden(datenablage.ankerOrdner()),
+        direktQuelle: datenablage.direktVersionQuelle(),
+        enthaeltDaten: datenablage.enthaeltGeschaeftsdaten(getDb())
+    }));
+    handleAuth('datenablage:ordnerWaehlen', async () => {
+        const result = await dialog.showOpenDialog({
+            title: 'Datenordner wählen',
+            properties: ['openDirectory', 'createDirectory']
+        });
+        if (result.canceled || result.filePaths.length === 0) return null;
+        const ordner = result.filePaths[0];
+        const hinweise = datenablage.ordnerPruefen(ordner);
+        return {
+            ordner,
+            dbVorhanden: datenablage.dbVorhanden(ordner),
+            aktuell: datenablage.gleicherPfad(ordner, getUserDataDir()),
+            gesperrt: hinweise.includes('appdata'),
+            hinweise: hinweise.map((h) => datenablage.HINWEISTEXTE[h])
+        };
+    });
+    handleAuth('datenablage:wechseln', (ordner, modus) => datenordner.wechseln(ordner, modus));
+    handleAuth('datenablage:standard', () => {
+        const standard = datenablage.ankerOrdner();
+        return datenordner.wechseln(standard, datenablage.dbVorhanden(standard) ? 'verwenden' : 'kopieren');
+    });
+    handleAuth('datenablage:direktUebernehmen', () => datenordner.direktUebernehmen());
+    handle('datenablage:oeffnen', () => shell.openPath(getUserDataDir()).then((fehler) => {
+        if (fehler) throw new Error(fehler);
+        return true;
+    }));
+
     // Programmneustart (z.B. nach erfolgreicher Wiederherstellung, siehe
-    // Auftrag Punkt 5, Schritt 10).
+    // Auftrag Punkt 5, Schritt 10). Store-Fassung: kein Prozessneustart (app.relaunch startet die
+    // Programmdatei ohne Paketidentität), die Datenbank ist dort bereits neu geöffnet - Fenster neu laden.
     handle('app:neustart', () => {
+        if (datenablage.istStoreVersion()) {
+            for (const fenster of BrowserWindow.getAllWindows()) fenster.webContents.reload();
+            return true;
+        }
         app.relaunch();
         app.exit(0);
+        return true;
     });
 
     // Produktschlüssel/Testzeitraum (siehe Auftrag "Produktschlüssel für
     // Weitergabe")
     handle('lizenz:status', () => lizenz.lizenzstatus());
+    handle('lizenz:kaufen', () => shell.openExternal(lizenz.KAUF_URL).then(() => true));
     handle('lizenz:einloesen', (schluessel) => lizenz.schluesselEinloesen(schluessel));
     handle('lizenz:aktivieren', () => lizenz.gespeichertenSchluesselAktivieren());
 

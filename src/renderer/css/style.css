@@ -368,3 +368,35 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: #4b5563; }
 .datenschutz-inhalt h3 { font-size: 14px; margin: 14px 0 4px; }
 .datenschutz-inhalt p { margin: 0; font-size: 13px; color: #344054; }
 .datenschutz-haken { margin-top: 16px; }
+
+/* Hinweise (z. B. Datenspeicherort) */
+.hinweis-box {
+    background: #fffaeb;
+    border: 1px solid #fedf89;
+    color: #93370d;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    max-width: 720px;
+}
+
+/* Nur-Lese-Modus nach Ablauf der Testphase bzw. bei gesperrter Lizenz (lizenz-gate.js) */
+.nurlesen-aktiv #view { padding-bottom: 80px; }
+.nurlesen-leiste {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    background: #fef3f2;
+    border-top: 1px solid #fecdca;
+    color: #912018;
+    padding: 10px 16px;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+}
+.nurlesen-leiste strong { margin-right: 4px; }
+.nurlesen-leiste .btn { margin: 0; }

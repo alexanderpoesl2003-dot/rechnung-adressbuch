@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, MenuItem, Notification } = require('electron');
 const path = require('path');
-const { initDatabase } = require('./db');
+const { datenStarten } = require('./datenstart');
+const settings = require('./models/settings');
 const { registerIpcHandlers } = require('./ipc/register');
 const { checkForUpdates } = require('./updater');
 const { migriereSmtpPasswortFallsNoetig } = require('./services/rechnung-versand');
@@ -100,8 +101,32 @@ async function chatAbholen() {
     }
 }
 
-app.whenReady().then(() => {
-    initDatabase();
+// Nur ein Fenster je Programmfassung: ein zweiter Start holt das vorhandene Fenster nach vorn.
+// (Gegen gleichzeitige Nutzung derselben Daten durch Store- UND Direktdownload-Version schützt
+// zusätzlich die exklusive Datenbanksperre, siehe db.js.)
+const einzigeInstanz = app.requestSingleInstanceLock();
+if (!einzigeInstanz) {
+    app.quit();
+} else {
+    app.on('second-instance', () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+    });
+}
+
+app.whenReady().then(async () => {
+    if (!einzigeInstanz) return;
+    const start = await datenStarten();
+    if (!start.ok) {
+        app.quit();
+        return;
+    }
+    if (start.uebernahme) {
+        settings.setWert('datenuebernahme', JSON.stringify({
+            von: start.uebernahme.quelle, am: new Date().toISOString(), zeilen: start.uebernahme.zeilen
+        }));
+    }
     // Einmalige, gefahrlos wiederholbare Migration eines noch vorhandenen
     // Klartext-SMTP-Passworts auf sichere Speicherung (siehe Auftrag "SMTP-
     // Sicherheit, Secret-Handling und IPC-Härtung") - läuft bei jedem Start,

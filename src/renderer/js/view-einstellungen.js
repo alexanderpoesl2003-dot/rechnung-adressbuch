@@ -21,6 +21,9 @@ async function renderEinstellungen(container, params = {}) {
             <h3 style="font-size:14px;margin-top:24px;">Automatische Backups</h3>
             <div id="auto-backup-bereich"></div>
 
+            <h2 id="einstellungen-datenablage">Datenspeicherort</h2>
+            <div id="datenablage-bereich"></div>
+
             <h2>Textbausteine</h2>
             <p>Frei verwaltbare Textbausteine, die beim Schreiben von Rechnungen, Belegen und Mahnungen zum Anhaken zur Verfügung stehen.</p>
             <div id="textbausteine-bereich"></div>
@@ -105,6 +108,7 @@ async function renderEinstellungen(container, params = {}) {
     });
 
     await renderAutoBackupBereich(container.querySelector('#auto-backup-bereich'));
+    await renderDatenablageBereich(container.querySelector('#datenablage-bereich'));
 
     container.querySelector('#btn-update-check').addEventListener('click', async (event) => {
         const btn = event.target;
@@ -281,6 +285,110 @@ async function renderAutoBackupBereich(bereich) {
             showFehler(err.message);
         }
     });
+}
+
+// Datenspeicherort (src/main/datenablage.js): anzeigen, wechseln (immer als Kopie bzw. Nutzung
+// vorhandener Daten - die bisherigen Daten bleiben liegen), Übernahme aus der Direktdownload-Version.
+function zeilenKurz(zeilen) {
+    if (!zeilen) return '';
+    return [['invoices', 'Rechnungen'], ['belege', 'weitere Belege'], ['customers', 'Kunden']]
+        .filter(([t]) => zeilen[t] !== undefined).map(([t, n]) => `${zeilen[t]} ${n}`).join(', ');
+}
+
+async function renderDatenablageBereich(bereich) {
+    let st;
+    try {
+        st = await window.api.datenablage.status();
+    } catch (err) {
+        bereich.innerHTML = `<p class="fehler">${escapeHtml(err.message)}</p>`;
+        return;
+    }
+    const store = st.edition === 'store';
+    bereich.innerHTML = '';
+    bereich.appendChild(el(`
+        <div>
+            <p>Hier liegen alle Geschäftsdaten (Datenbank mit Kunden, Rechnungen und Belegen sowie die Firmenlogos).
+               ${store ? 'In der Microsoft-Store-Version liegt der Ordner bewusst außerhalb von „AppData“, damit die Daten auch eine Deinstallation, Neuinstallation und Updates überstehen.' : 'Die Daten bleiben auch bei einer Deinstallation erhalten.'}</p>
+            <p><strong id="datenablage-ordner">${escapeHtml(st.ordner)}</strong>${st.istStandard ? ' <small>(Standard)</small>' : ''}</p>
+            ${st.hinweise.map((h) => `<p class="hinweis-box">${escapeHtml(h)}</p>`).join('')}
+            <button class="btn" id="btn-datenablage-oeffnen">Ordner öffnen</button>
+            <button class="btn" id="btn-datenablage-wechseln">Anderen Speicherort wählen…</button>
+            ${st.istStandard ? '' : '<button class="btn" id="btn-datenablage-standard">Zum Standardordner zurück</button>'}
+            ${store && st.direktQuelle ? `
+                <div style="margin-top:16px;">
+                    <p>Auf diesem Computer liegen Daten der Direktdownload-Version (${escapeHtml(st.direktQuelle.ordner)},
+                       Stand ${escapeHtml(new Date(st.direktQuelle.geaendert).toLocaleString('de-DE'))}).</p>
+                    ${st.enthaeltDaten
+                        ? '<p style="font-size:12px;color:#667085;">Da hier bereits eigene Daten erfasst sind, ist eine direkte Übernahme nicht möglich. Übertragen Sie die Daten bei Bedarf mit „Backup jetzt erstellen“ (Direktdownload-Version) und „Backup wiederherstellen“ (hier).</p>'
+                        : '<button class="btn btn-primary" id="btn-datenablage-uebernehmen">Daten der Direktdownload-Version übernehmen (Kopie)</button>'}
+                </div>` : ''}
+            <p style="font-size:12px;color:#98a2b3;margin-top:12px;">Beim Wechsel werden die Daten kopiert und die Kopie geprüft;
+               die bisherigen Daten bleiben unverändert am alten Ort liegen. Es kann immer nur ein Programmfenster mit denselben Daten arbeiten.</p>
+        </div>
+    `));
+
+    const fertig = (text) => {
+        alert(text);
+        window.location.reload();
+    };
+
+    bereich.querySelector('#btn-datenablage-oeffnen').addEventListener('click', async () => {
+        try { await window.api.datenablage.oeffnen(); } catch (err) { showFehler(err.message); }
+    });
+
+    bereich.querySelector('#btn-datenablage-wechseln').addEventListener('click', async () => {
+        try {
+            const wahl = await window.api.datenablage.ordnerWaehlen();
+            if (!wahl) return;
+            if (wahl.aktuell) { alert('Das ist bereits der aktuelle Datenordner.'); return; }
+            if (wahl.gesperrt) { showFehler(wahl.hinweise[0]); return; }
+            const zusatz = wahl.hinweise.length ? `\n\nHinweis: ${wahl.hinweise.join('\n')}` : '';
+            if (wahl.dbVorhanden) {
+                if (!confirm(`In diesem Ordner liegen bereits Daten des AP Rechnungstools:\n${wahl.ordner}\n\n`
+                    + 'Künftig mit DIESEN Daten arbeiten? Die bisherigen Daten bleiben unverändert am alten Ort liegen '
+                    + `und werden dann nicht mehr verwendet.${zusatz}`)) return;
+                const erg = await window.api.datenablage.wechseln(wahl.ordner, 'verwenden');
+                fertig(`Es werden jetzt die Daten aus\n${erg.ordner}\nverwendet.`);
+            } else {
+                if (!confirm(`Alle Daten nach\n${wahl.ordner}\nkopieren und künftig dort speichern?\n\n`
+                    + `Die bisherigen Daten bleiben als Sicherheit unverändert in\n${st.ordner}\nliegen.${zusatz}`)) return;
+                const erg = await window.api.datenablage.wechseln(wahl.ordner, 'kopieren');
+                fertig(`Die Daten wurden kopiert und geprüft (${zeilenKurz(erg.zeilen)}).\nNeuer Speicherort:\n${erg.ordner}`);
+            }
+        } catch (err) {
+            showFehler(err.message);
+        }
+    });
+
+    const standardKnopf = bereich.querySelector('#btn-datenablage-standard');
+    if (standardKnopf) {
+        standardKnopf.addEventListener('click', async () => {
+            const text = st.standardHatDaten
+                ? `Im Standardordner\n${st.standardOrdner}\nliegen bereits Daten. Künftig wieder mit diesen arbeiten? Die Daten im aktuellen Ordner bleiben unverändert liegen.`
+                : `Alle Daten in den Standardordner\n${st.standardOrdner}\nkopieren und künftig dort speichern? Die Daten im aktuellen Ordner bleiben unverändert liegen.`;
+            if (!confirm(text)) return;
+            try {
+                const erg = await window.api.datenablage.standard();
+                fertig(`Speicherort ist jetzt wieder der Standardordner:\n${erg.ordner}`);
+            } catch (err) {
+                showFehler(err.message);
+            }
+        });
+    }
+
+    const uebernehmenKnopf = bereich.querySelector('#btn-datenablage-uebernehmen');
+    if (uebernehmenKnopf) {
+        uebernehmenKnopf.addEventListener('click', async () => {
+            if (!confirm('Die Daten der Direktdownload-Version werden in den Datenordner dieser Version kopiert. '
+                + 'Die Originaldaten bleiben unverändert.\n\nBitte schließen Sie vorher die Direktdownload-Version, falls sie geöffnet ist. Fortfahren?')) return;
+            try {
+                const erg = await window.api.datenablage.direktUebernehmen();
+                fertig(`Die Daten wurden übernommen und geprüft (${zeilenKurz(erg.zeilen)}).`);
+            } catch (err) {
+                showFehler(err.message);
+            }
+        });
+    }
 }
 
 async function renderTextbausteineBereich(bereich) {

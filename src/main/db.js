@@ -2,12 +2,15 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 const { BELEG_TYPEN } = require('./beleg-typen');
+const datenablage = require('./datenablage');
 
 let db = null;
+let aktuellerOrdner = null;
 
+// Ordner der Geschäftsdaten (Datenbank, Logos) - siehe datenablage.js. Der Name ist historisch
+// (früher immer app.getPath('userData')).
 function getUserDataDir() {
-    const { app } = require('electron');
-    return app.getPath('userData');
+    return aktuellerOrdner || datenablage.datenOrdner();
 }
 
 function getLogosDir() {
@@ -16,24 +19,53 @@ function getLogosDir() {
     return dir;
 }
 
-function initDatabase() {
-    const userDataDir = getUserDataDir();
-    fs.mkdirSync(userDataDir, { recursive: true });
+// Öffnet die Datenbank exklusiv: Solange dieses Programm läuft, kann kein anderer Prozess sie lesen
+// oder schreiben (SQLite locking_mode EXCLUSIVE, Sperre über das Betriebssystem; endet automatisch mit
+// dem Prozess, auch nach einem Absturz). Damit können Store- und Direktdownload-Version oder zwei
+// Fenster nie gleichzeitig mit derselben Datenbank arbeiten. Ist sie belegt, wirft initDatabase einen
+// Fehler mit code 'DATENBANK_IN_BENUTZUNG'.
+function initDatabase(ordner = aktuellerOrdner || datenablage.datenOrdner()) {
+    fs.mkdirSync(ordner, { recursive: true });
+    aktuellerOrdner = ordner;
     getLogosDir();
 
-    const dbPath = path.join(userDataDir, 'rechnung-adressbuch.sqlite');
-    db = new Database(dbPath);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
+    const dbPath = path.join(ordner, datenablage.DB_DATEI);
+    const neu = new Database(dbPath, { timeout: 3000 });
+    try {
+        neu.pragma('locking_mode = EXCLUSIVE');
+        neu.pragma('journal_mode = WAL');
+        neu.pragma('foreign_keys = ON');
+        db = neu;
 
-    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-    db.exec(schema);
+        const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+        db.exec(schema);
 
-    runMigrations();
-    seedBelegZaehler();
-    seedMwstSaetze();
+        runMigrations();
+        seedBelegZaehler();
+        seedMwstSaetze();
+
+        // Erste Schreiboperation: sichert die exklusive Sperre sofort beim Start.
+        db.prepare(`INSERT INTO einstellungen (schluessel, wert) VALUES ('db_zuletzt_geoeffnet', ?)
+            ON CONFLICT(schluessel) DO UPDATE SET wert = excluded.wert`).run(new Date().toISOString());
+    } catch (err) {
+        db = null;
+        try { neu.close(); } catch { /* bereits geschlossen */ }
+        if (err.code === 'SQLITE_BUSY') {
+            const fehler = new Error('Die Daten werden gerade von einem anderen Fenster des AP Rechnungstools verwendet '
+                + '(zum Beispiel von der Microsoft-Store- oder der Direktdownload-Version). Bitte schließen Sie das andere Programm.');
+            fehler.code = 'DATENBANK_IN_BENUTZUNG';
+            throw fehler;
+        }
+        throw err;
+    }
 
     return db;
+}
+
+// Schließt die Datenbank (vor einem Ordnerwechsel); getDb() wirft danach bis zum nächsten initDatabase().
+function closeDatabase() {
+    if (!db) return;
+    try { db.close(); } finally { db = null; }
 }
 
 // Additive Spalten-Migrationen. SQLite kennt kein "ADD COLUMN IF NOT EXISTS",
@@ -114,4 +146,4 @@ function getDb() {
     return db;
 }
 
-module.exports = { initDatabase, getDb, getLogosDir, getUserDataDir };
+module.exports = { initDatabase, closeDatabase, getDb, getLogosDir, getUserDataDir };

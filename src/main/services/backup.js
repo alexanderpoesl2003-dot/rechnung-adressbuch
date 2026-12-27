@@ -17,7 +17,7 @@ const path = require('path');
 const zlib = require('zlib');
 const Database = require('better-sqlite3');
 
-const { getDb, getUserDataDir, getLogosDir, initDatabase } = require('../db');
+const { getDb, getUserDataDir, getLogosDir, initDatabase, closeDatabase } = require('../db');
 
 const BACKUP_FORMAT_VERSION = 1;
 
@@ -210,7 +210,7 @@ function wiederherstellen(quellPfad) {
     // Kontrollierten Datenbankzugriff stoppen, bevor die Datei ersetzt wird -
     // better-sqlite3 hält sonst offene Dateihandles (WAL/SHM) auf die alte Datei.
     try {
-        getDb().close();
+        closeDatabase();
     } catch {
         // bereits geschlossen oder nie geöffnet - kein Problem
     }
