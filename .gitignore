@@ -32,3 +32,6 @@ lizenz-geheimnis.local.json
 
 # Prüfwerkzeuge für die Tests (z. B. Mustang), werden von scripts/tests.js geladen
 .werkzeuge/
+
+# Bildschirmfotos des Oberflächentests
+test/oberflaeche/bilder/

@@ -65,6 +65,14 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win nsis dir --publish never
 
+      - name: '1b. Oberflächentest mit der fertigen App (Playwright)'
+        timeout-minutes: 15
+        shell: powershell
+        env:
+          AP_APP_EXE: dist/win-unpacked/AP Rechnungstool.exe
+          AP_BILDER: C:\selbsttest\bilder\oberflaeche
+        run: npm run test:oberflaeche
+
       - name: MSIX für den Store
         env:
           MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}

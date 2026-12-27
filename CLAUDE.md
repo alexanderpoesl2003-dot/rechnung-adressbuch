@@ -61,13 +61,16 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 - Chat-Inhalte unter Nutzern nur Ende-zu-Ende verschlüsselt übertragen; der Server darf sie nie lesen können.
 
 ### 6. Prüfen vor dem Abschluss
-- Tests: `node --test test/` mit Node 20 (Pfade zu den Diensten über `AP_AKTIVIERUNG_PROJEKT` und
-  `AP_ADRESSBUCH_PROJEKT`, `AP_CHAT_PROJEKT`, siehe Kopf der Testdateien; E-Rechnung zusätzlich
-  `JAVA`/`MUSTANG_JAR`).
-- Neue Funktionen mit Tests abdecken, soweit sie ohne Electron laufen.
+- Tests: `npm test` mit Node 22 (`scripts/tests.js`; Dienste als Nachbarordner oder über
+  `AP_AKTIVIERUNG_PROJEKT`, `AP_ADRESSBUCH_PROJEKT`, `AP_CHAT_PROJEKT`; E-Rechnung mit Mustang über
+  `npm test -- --werkzeuge-laden`). Ziel: keine fehlgeschlagenen Tests; nichts abschwächen.
+- Neue Funktionen mit Tests abdecken, soweit sie ohne Electron laufen; Oberfläche zusätzlich mit
+  `npm run test:oberflaeche` (Playwright, echte App).
+- Windows: Workflow „Windows: bauen und prüfen“ (msix.yml) – Selbsttest im Store-Paket, Installation,
+  Deinstallation, WACK. Ergebnisse im Artefakt `windows-pruefung-<version>`.
 - Oberfläche ansehen: Browser-Vorschau `scripts/web-vorschau/server.js` (Anleitung im
   Dateikopf) – hat Schalter „Als Neuinstallation“ / „Als Update“ für Einführung und Neuigkeiten.
-- Was nicht getestet wurde (z. B. Windows/macOS, echter Mailversand), ausdrücklich so benennen.
+- Was nicht getestet wurde (z. B. macOS, echter Mailversand), ausdrücklich so benennen.
 
 ### 7. Dokumentation
 - Funktionsliste in `README.md` ergänzen.
@@ -76,8 +79,17 @@ Die Einführung ist immer überspringbar und unter „Einstellungen → Einführ
 
 ### 8. Drei Fassungen: Windows-Website, macOS-Website, Microsoft Store
 - Alle drei entstehen aus demselben Code und derselben Version; die Marke `v<version>` startet
-  `release.yml` (Website, Entwurf) und `msix.yml` (Store-Paket als Artefakt).
-- Store-Fassung erkennen: `process.windowsStore` – dort keine eigene Update-Funktion und keine
-  Hinweise auf Installer-Downloads für Updates.
-- Datenordner bleibt in allen Fassungen `app.getPath('userData')`; nie in den Paketordner schreiben.
+  `release.yml` (Website, Entwurf) und `msix.yml` (Store-Paket als Artefakt, Windows-Prüfung).
+- Store-Fassung erkennen: `datenablage.istStoreVersion()` (process.windowsStore oder WindowsApps-Pfad) –
+  dort keine eigene Update-Funktion, kein `app.relaunch`, keine Hinweise auf Installer-Downloads.
+- Datenordner nur über `getUserDataDir()` aus `src/main/db.js` (bzw. `datenablage.js`); nie in den
+  Paket- oder Programmordner schreiben, in der Store-Fassung nie in AppData (dort würden Daten bei der
+  Deinstallation gelöscht). Kopien von Daten immer prüfen und nie etwas überschreiben.
+- Keine eingeschränkten MSIX-Fähigkeiten außer runFullTrust.
 - Einreichung im Partner Center erfolgt von Hand: `docs/MICROSOFT-STORE.md`.
+
+### 9. Lizenz und Nur-Lese-Modus
+- Schreibende IPC-Kanäle mit `handleGeschuetzt` (Lizenzprüfung), lesende, exportierende und
+  sichernde Kanäle nie – nach Ablauf der Testphase muss der Zugriff auf vorhandene Daten bleiben
+  (geprüft in `test/lizenz-ablauf.test.js`).
+- Öffentliche Schlüssel in `lizenz.js` nicht ändern (sonst gelten verkaufte Lizenzen nicht mehr).

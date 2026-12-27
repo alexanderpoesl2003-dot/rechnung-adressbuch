@@ -59,6 +59,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     await pruefeLizenzGate();
     await pruefeLoginGate();
     await pruefeDatenschutz();
+    zeigeAusstehendenLizenzHinweis();
     if (!window.location.hash) window.location.hash = '#/dashboard';
     await router();
     chatEreignisseEinrichten();

@@ -108,7 +108,7 @@ function aktualisiereMwstOptionenInContainer(container, saetze) {
 function baueTextbausteinCheckboxenHtml(textBausteine, ausgewaehlt) {
     const ausgewaehltSet = ausgewaehlt || new Set();
     return textBausteine.map((t) => `
-        <label style="display:flex;align-items:center;gap:6px;font-weight:normal;">
+        <label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-weight:normal;">
             <input type="checkbox" name="textbaustein" value="${escapeHtml(t.schluessel)}" ${ausgewaehltSet.has(t.schluessel) ? 'checked' : ''} />
             ${escapeHtml(t.titel)}
         </label>

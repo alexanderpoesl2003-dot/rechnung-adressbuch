@@ -10,7 +10,8 @@
     "start": "electron .",
     "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "test": "node scripts/tests.js"
+    "test": "node scripts/tests.js",
+    "test:oberflaeche": "node --test --test-concurrency=1 test/oberflaeche/oberflaeche.e2e.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
@@ -24,7 +25,8 @@
   },
   "devDependencies": {
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "playwright-core": "1.66.0"
   },
   "build": {
     "appId": "de.poesl.rechnung-adressbuch",

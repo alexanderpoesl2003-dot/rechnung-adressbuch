@@ -18,9 +18,17 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
   (`src/main/schema.sql`, Tabelle `text_bausteine`)
 - CSV-Import fürs Adressbuch, robust gegenüber Windows-1252-Fehlkodierungen
   (typisch bei Excel-Exporten)
-- Alle Daten liegen dauerhaft außerhalb des Installationsordners (Windows
-  AppData) und bleiben bei Neuinstallation/Update erhalten – siehe
-  [Datenspeicherort](#datenspeicherort)
+- Alle Daten liegen dauerhaft außerhalb des Installationsordners und bleiben
+  bei Neuinstallation, Update und Deinstallation erhalten; der Datenordner ist
+  unter Einstellungen → Datenspeicherort frei wählbar (Wechsel als geprüfte
+  Kopie, alte Daten bleiben liegen) – siehe [Datenspeicherort](#datenspeicherort)
+- Nach Ablauf der Testphase bzw. bei gesperrter Lizenz Nur-Lese-Modus: Daten
+  ansehen, drucken, exportieren und sichern bleibt möglich; Vorwarnung in der
+  Testphase, „Lizenz kaufen“ öffnet die Kaufseite (Stripe) im Browser
+- Die Daten können nie von zwei Programmfenstern gleichzeitig bearbeitet werden
+  (exklusive Datenbanksperre; auch nicht von Store- und Website-Fassung)
+- Online-Adressbuch: Einträge melden (Moderation durch AP Services) und für
+  sich ausblenden; Nutzungsregeln für Online-Adressbuch und Chat in der App
 - Automatische Update-Prüfung beim Programmstart über `electron-updater` –
   siehe [Auto-Update](#auto-update)
 - Artikel-Stammdaten mit Autofill (Artikel-Nr. in einer Position eingeben →
@@ -116,31 +124,44 @@ als eigenständiges Windows-Programm ohne sichtbaren Browser.
 
 ## Technik
 
-- Electron (Hauptprozess: Node.js, Renderer: reines HTML/CSS/JS ohne Framework)
-- SQLite über `better-sqlite3` (lokale Datei im Windows-Benutzerprofil)
+- Electron 45 (Hauptprozess: Node.js, Renderer: reines HTML/CSS/JS ohne Framework)
+- SQLite über `better-sqlite3` 13 (Node-API; lokale Datei, siehe Datenspeicherort)
 - PDF-Erzeugung über `pdfkit`
-- Paketierung als Windows-Installer über `electron-builder` (NSIS)
+- Paketierung als Windows-Installer über `electron-builder` (NSIS) und als
+  MSIX für den Microsoft Store (`scripts/msix-bauen.ps1`, `docs/MICROSOFT-STORE.md`)
 - Auto-Update über `electron-updater`
 
 ## Datenspeicherort
 
-Kunden- und Rechnungsdaten (SQLite-Datenbank) sowie hochgeladene Profil-Logos
-liegen **nicht** im Installationsordner, sondern im Benutzerprofil unter
-`app.getPath('userData')`. Unter Windows entspricht das:
+Kunden- und Rechnungsdaten (SQLite-Datenbank `rechnung-adressbuch.sqlite`)
+sowie hochgeladene Profil-Logos (`logos/`) liegen **nicht** im
+Installationsordner (`src/main/datenablage.js`):
 
-```
-%APPDATA%\rechnung-adressbuch\
-```
+| Fassung | Standardordner |
+|---|---|
+| Website, Windows | `%APPDATA%\rechnung-adressbuch\` (= `app.getPath('userData')`, wie bisher) |
+| Website, macOS | `~/Library/Application Support/rechnung-adressbuch/` |
+| Microsoft Store | `%USERPROFILE%\AP Rechnungstool\` (außerhalb von AppData) |
 
-Dieser Ordner wird von einer Neuinstallation oder einem Update **nicht**
-angerührt – der NSIS-Installer ist zusätzlich explizit mit
-`deleteAppDataOnUninstall: false` konfiguriert (`package.json`), sodass auch
-eine Deinstallation die Daten nicht löscht.
+Die Store-Fassung meidet AppData, weil Windows dort neu angelegte Dateien eines
+MSIX-Pakets in einen privaten Ordner umleitet und bei der Deinstallation
+löscht; eine Sonderfreigabe von Microsoft ist so nicht nötig.
 
-Die Microsoft-Store-Fassung (MSIX) nutzt denselben Ordner; das Paket-Manifest
-schaltet dafür die Dateisystem-Virtualisierung ab, damit Windows die Daten
-nicht in einen privaten Paketordner umleitet und bei der Deinstallation löscht
-(siehe `docs/MICROSOFT-STORE.md`).
+Unter **Einstellungen → Datenspeicherort** lässt sich ein anderer Ordner wählen.
+Die Wahl steht in `speicherort.json` im Standardordner. Beim Wechsel werden die
+Daten kopiert (konsistenter Stand per `VACUUM INTO`, Vergleich der
+Inhaltsprüfsumme, `integrity_check`); die bisherigen Daten bleiben unverändert
+liegen, im Ziel wird nie eine vorhandene Datenbank überschrieben. Enthält der
+gewählte Ordner schon Daten, werden diese verwendet. Ist ein gewählter Ordner
+beim Start nicht erreichbar (z. B. USB-Laufwerk), fragt das Programm nach,
+statt still eine leere Datenbank anzulegen. Die Store-Fassung bietet beim
+ersten Start an, die Daten der Website-Fassung als Kopie zu übernehmen.
+
+Die Datenbank wird exklusiv geöffnet (`locking_mode = EXCLUSIVE`): Solange das
+Programm läuft, kann kein anderer Prozess sie lesen oder schreiben.
+
+Der NSIS-Installer ist mit `deleteAppDataOnUninstall: false` konfiguriert
+(`package.json`), sodass eine Deinstallation die Daten nicht löscht.
 
 ## Auto-Update
 
@@ -259,12 +280,24 @@ npm start
 Die Anwendungsdaten (SQLite-Datenbank, hochgeladene Logos) liegen im
 Benutzerprofil (`app.getPath('userData')`), nicht im Projektordner.
 
-Tests: `node --test test/` mit **Node 20** (wie Electron 32). `better-sqlite3`
-11 stürzt unter Node 24 sporadisch beim Aufräumen ab. Nach einem Windows-Build
-liegt in `node_modules` evtl. die Windows-Version von `better-sqlite3` - dann
-vor Tests/Vorschau `npm rebuild better-sqlite3`. Die offizielle Prüfung der
-E-Rechnungen läuft mit, wenn `JAVA` und `MUSTANG_JAR` (Mustang-CLI von
-github.com/ZUGFeRD/mustangproject) gesetzt sind.
+Tests: `npm test` (Node 22; `scripts/tests.js`). Findet die Dienste als
+Nachbarordner (`../ap-aktivierung`, `../ap-adressbuch`, `../ap-chat`, sonst
+`AP_…_PROJEKT`) und überspringt Tests zu fehlenden Diensten mit Begründung.
+Die offizielle Prüfung der E-Rechnungen mit Mustang läuft mit, sobald Java
+gefunden wird (`npm test -- --werkzeuge-laden` lädt das Mustang-Programm nach
+`.werkzeuge/`, Prüfsumme wird kontrolliert). Die Meldefunktion des
+Adressbuch-Dienstes prüft `test/adressbuch-meldungen.test.js`, wenn
+`AP_ADRESSBUCH_PROJEKT` auf einen Dienst mit Meldefunktion zeigt.
+
+Oberflächentest mit der echten App (Playwright): `npm run test:oberflaeche`
+(fertige App: `AP_APP_EXE=…`; Linux ohne Bildschirm:
+`AP_ELECTRON_ARGS="--ozone-platform=headless --no-sandbox"`).
+Store-Screenshots: `node scripts/store-bilder.js`.
+
+`better-sqlite3` (ab 13) ist ein Node-API-Modul mit fertigen Binärdateien für
+alle Plattformen – dieselbe Datei läuft unter Node (Tests) und Electron, ein
+`npm rebuild` ist nicht nötig. Electron selbst wird ab Version 45 nicht mehr
+automatisch heruntergeladen: einmalig `npx install-electron --no`.
 
 ## Windows-.exe erstellen
 
@@ -272,21 +305,12 @@ github.com/ZUGFeRD/mustangproject) gesetzt sind.
 npm run dist
 ```
 
-Erzeugt einen NSIS-Installer unter `dist/`. Der Befehl führt automatisch
-zwei Schritte aus:
-
-1. **`prep:win-native`** – lädt für `better-sqlite3` (natives Modul, kann
-   von macOS aus nicht für Windows kompiliert werden) das offizielle
-   vorkompilierte Windows-x64-Binary für die verwendete Electron-Version
-   separat herunter (nach `.native-cache/`, nicht Teil des normalen
-   `node_modules`, damit `npm start` weiterhin mit dem macOS-nativen Binary
-   läuft).
-2. **`electron-builder --win`** – packt die App. Ein `afterPack`-Hook
-   (`scripts/afterPack.js`) gleicht danach ab, dass alle production
-   dependencies vollständig im Build enthalten sind (electron-builders
-   eigener Abhängigkeits-Scanner übersieht bei manchen tief verschachtelten
-   Paketen sonst einzelne Dateien), und ersetzt `better_sqlite3.node`
-   explizit durch das in Schritt 1 geladene Windows-x64-Binary.
+Erzeugt einen NSIS-Installer unter `dist/`. Ein `afterPack`-Hook
+(`scripts/afterPack.js`) gleicht ab, dass alle production dependencies
+vollständig im Build enthalten sind (electron-builders eigener
+Abhängigkeits-Scanner übersieht bei manchen tief verschachtelten Paketen sonst
+einzelne Dateien), und beschränkt `better-sqlite3` auf die Binärdatei der
+Zielplattform.
 
 Cross-Building von macOS aus funktioniert damit vollständig lokal, ohne
 Windows-Maschine. Für Codesignatur (aktuell nicht konfiguriert, SmartScreen

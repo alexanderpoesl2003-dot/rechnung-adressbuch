@@ -64,16 +64,27 @@ async function pruefeLizenzGate() {
     }
 
     if (status.freigeschaltet) {
-        if (status.grund === 'testzeitraum') {
-            zeigeTestzeitraumHinweis(status);
-        } else if (status.grund === 'aktivierung_ausstehend' && status.aktivierungTageVerbleibend <= 25) {
-            zeigeAktivierungHinweis(status);
-        }
+        // Hinweise erst nach dem Datenschutzhinweis zeigen (app.js), nicht gleichzeitig
+        lizenzHinweisAusstehend = status;
         return true;
     }
 
     await zeigeLizenzSperre(status);
     return true;
+}
+
+let lizenzHinweisAusstehend = null;
+
+// Von app.js nach dem Datenschutzhinweis aufgerufen: Testphase bzw. ausstehende Aktivierung
+function zeigeAusstehendenLizenzHinweis() {
+    const status = lizenzHinweisAusstehend;
+    lizenzHinweisAusstehend = null;
+    if (!status) return;
+    if (status.grund === 'testzeitraum') {
+        zeigeTestzeitraumHinweis(status);
+    } else if (status.grund === 'aktivierung_ausstehend' && status.aktivierungTageVerbleibend <= 25) {
+        zeigeAktivierungHinweis(status);
+    }
 }
 
 // Sperrseite als Vollbild-Ebene über dem Programm: Schlüssel eingeben, (erneut) aktivieren, Lizenz
