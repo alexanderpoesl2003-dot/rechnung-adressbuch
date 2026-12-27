@@ -1,8 +1,8 @@
 // Nutzungsregeln für die Online-Funktionen (Online-Adressbuch, Chat) und der Melden-Dialog.
 // Microsoft-Store-Richtlinie 11.12 (nutzergenerierte Inhalte): Regeln in der App und auf der Website,
-// Meldemöglichkeit in der App. Der Text ist ein ENTWURF zur Freigabe durch AP Services
+// Meldemöglichkeit in der App. Der Text wurde am 27.12.2026 von AP Services freigegeben
 // (docs/entwuerfe/nutzungsregeln-online-funktionen.md) - bei Änderungen dort und hier anpassen.
-const NUTZUNGSREGELN_STAND = 'Entwurf Dezember 2026';
+const NUTZUNGSREGELN_STAND = 'Dezember 2026';
 
 const NUTZUNGSREGELN = [
     ['Nur eigene, zutreffende Angaben', 'Im Online-Adressbuch veröffentlichen Sie nur Ihre eigenen geschäftlichen Kontaktdaten. Daten anderer Personen oder Firmen tragen Sie nicht ein.'],

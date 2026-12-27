@@ -1,4 +1,4 @@
-# Nutzungsregeln für die Online-Funktionen des AP Rechnungstools (Entwurf, Stand 27.12.2026)
+# Nutzungsregeln für die Online-Funktionen des AP Rechnungstools (Stand 27.12.2026, freigegeben am 27.12.2026)
 
 Gilt für das Online-Adressbuch und den Chat im AP Rechnungstool. Anbieter: AP-Handel, Inhaber
 Alexander Pösl, Saubersrieth 4, 92709 Moosbach („AP Services“). Die gleichen Regeln stehen in der App

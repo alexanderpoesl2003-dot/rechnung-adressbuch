@@ -1,4 +1,4 @@
-# Datenschutzerklärung – Ergänzungen (Entwurf, Stand 27.12.2026)
+# Datenschutzerklärung – Ergänzungen (Stand 27.12.2026, freigegeben am 27.12.2026)
 
 Bezieht sich auf die veröffentlichte Fassung „Stand: Dezember 2026“ (ap-services-online.de/datenschutz).
 Änderungen **fett** markiert bzw. als neue Absätze.

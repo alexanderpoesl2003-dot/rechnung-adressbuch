@@ -1,13 +1,13 @@
-# Entwürfe rechtlich relevanter Texte – NICHT veröffentlicht
+# Rechtlich relevante Texte – freigegeben, noch NICHT veröffentlicht
 
-Diese Texte sind Entwürfe zur Freigabe durch AP Services (Inhaber). Sie werden erst nach
-ausdrücklicher Freigabe auf ap-services-online.de veröffentlicht bzw. in eine freigegebene
-App-Version übernommen. Keine Rechtsberatung – eine anwaltliche Prüfung wird empfohlen.
+Inhaltlich freigegeben durch AP Services (Inhaber) am 27.12.2026. Auf ap-services-online.de werden
+sie erst nach der erfolgreichen Microsoft-Store-Veröffentlichung veröffentlicht (Vorgabe: Website
+erst danach anpassen); in die App gehen sie mit Version 0.10.0. Keine Rechtsberatung – eine anwaltliche Prüfung wird empfohlen.
 
 | Datei | Wofür | Wo veröffentlichen |
 |---|---|---|
 | `datenschutz-ergaenzungen.md` | Änderungen an der Datenschutzerklärung (Store, Speicherort, Meldungen, Kauf-Knopf) | Website `/datenschutz`, Abschnitte 7–9 |
-| `nutzungsregeln-online-funktionen.md` | Nutzungsregeln für Online-Adressbuch und Chat (Store-Richtlinie 11.12) | neue Website-Seite, z. B. `/nutzungsregeln`; in der App bereits als Entwurf (`src/renderer/js/nutzungsregeln.js`) |
+| `nutzungsregeln-online-funktionen.md` | Nutzungsregeln für Online-Adressbuch und Chat (Store-Richtlinie 11.12) | neue Website-Seite, z. B. `/nutzungsregeln`; in der App enthalten (`src/renderer/js/nutzungsregeln.js`) |
 | `lizenzbedingungen-software.md` | Lizenzbedingungen für die Nutzung der Software inkl. Testphase (Store-Feld „Zusätzliche Lizenzbedingungen“) | Website, z. B. `/lizenzbedingungen`; Link im Store-Eintrag |
 | `agb-ergaenzungen.md` | kleine Anpassungen der AGB (Bezug auch über den Microsoft Store, Nur-Lese-Modus) | Website `/agb` |
 

@@ -1,4 +1,4 @@
-# Lizenzbedingungen für das AP Rechnungstool (Entwurf, Stand 27.12.2026)
+# Lizenzbedingungen für das AP Rechnungstool (Stand 27.12.2026, freigegeben am 27.12.2026)
 
 Anbieter: AP-Handel, Inhaber Alexander Pösl, Saubersrieth 4, 92709 Moosbach, Deutschland
 („Anbieter“). Gilt für die Nutzung der Software „AP Rechnungstool“, gleich ob von
