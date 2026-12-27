@@ -509,6 +509,8 @@ function registerIpcHandlers() {
     handle('onlineAdressbuch:loeschen', () => onlineAdressbuch.loeschen());
     handle('onlineAdressbuch:suche', (begriff) => onlineAdressbuch.suche(begriff));
     handle('onlineAdressbuch:uebernehmen', (treffer) => onlineAdressbuch.uebernehmen(treffer));
+    handle('onlineAdressbuch:melden', (treffer, grund, text) => onlineAdressbuch.melden(treffer, grund, text));
+    handle('onlineAdressbuch:ausblenden', (id, aus) => onlineAdressbuch.ausblenden(id, aus));
 
     // Entwickler kontaktieren (Einstellungen) - öffnet nur feste Ziele
     handle('kontakt:daten', () => entwicklerKontakt.kontakt());

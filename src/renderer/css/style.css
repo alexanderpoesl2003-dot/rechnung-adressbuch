@@ -400,3 +400,10 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: #4b5563; }
 }
 .nurlesen-leiste strong { margin-right: 4px; }
 .nurlesen-leiste .btn { margin: 0; }
+
+/* Online-Adressbuch: Melden/Ausblenden als unauffällige Textknöpfe; Nutzungsregeln */
+.karte-aktionen.klein { margin-top: 6px; display: flex; gap: 4px; }
+.btn.btn-link { background: none; border: none; color: #667085; text-decoration: underline; padding: 2px 4px; }
+.btn.btn-link:hover { color: #344054; }
+.nutzungsregeln { padding-left: 20px; }
+.nutzungsregeln li { margin-bottom: 8px; line-height: 1.45; }

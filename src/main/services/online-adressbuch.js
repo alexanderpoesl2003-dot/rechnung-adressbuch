@@ -16,6 +16,10 @@ const secretStorage = require('./secret-storage');
 
 const STANDARD_URL = 'https://adressbuch.ap-services-online.de';
 const SCHLUESSEL_EINSTELLUNG = 'online_adressbuch_schluessel';
+// Einträge, die der Nutzer für sich ausgeblendet hat (nur lokal, JSON-Liste von Eintrags-IDs)
+const AUSGEBLENDET_EINSTELLUNG = 'online_adressbuch_ausgeblendet';
+const MELDEGRUENDE = ['falsch', 'fremd', 'missbrauch', 'sonstiges'];
+const MELDE_EMAIL = 'ap-handel@gmx.de';
 const TIMEOUT_MS = 10000;
 
 // Muss zu EINWILLIGUNG_VERSIONEN im Server (ap-adressbuch/server.js) passen.
@@ -41,13 +45,18 @@ const FEHLERTEXTE = {
     'pflichtfeld:email': 'Bitte die E-Mail-Adresse angeben.',
     'ungueltig:email': 'Die E-Mail-Adresse ist ungültig.',
     'ungueltig:plz': 'Die Postleitzahl ist ungültig.',
-    'ungueltig:telefon': 'Die Telefonnummer enthält ungültige Zeichen.'
+    'ungueltig:telefon': 'Die Telefonnummer enthält ungültige Zeichen.',
+    grund_fehlt: 'Bitte einen Grund für die Meldung auswählen.',
+    eintrag_unbekannt: 'Dieser Eintrag ist nicht mehr im Online-Adressbuch.',
+    eigener_eintrag: 'Den eigenen Eintrag können Sie nicht melden - ändern oder löschen Sie ihn unter „Mein Eintrag“.'
 };
 
 // Nur für Tests und die Browser-Vorschau austauschbar.
 const umgebung = {
     url: process.env.AP_ADRESSBUCH_URL || STANDARD_URL,
-    fetch: null
+    fetch: null,
+    // Rückfallweg für Meldungen an einen älteren Server ohne Meldefunktion
+    mailOeffnen: (adresse) => require('electron').shell.openExternal(adresse)
 };
 
 function basisUrl() {
@@ -168,12 +177,56 @@ async function loeschen() {
     return mitSchluessel('DELETE', '/api/v1/eintrag');
 }
 
+function ausgeblendeteIds() {
+    try {
+        const liste = JSON.parse(settings.getWert(AUSGEBLENDET_EINSTELLUNG) || '[]');
+        return Array.isArray(liste) ? liste.filter((x) => typeof x === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
 async function suche(begriff) {
     const q = String(begriff || '').trim();
-    if (q.length < 3) return { treffer: [] };
+    if (q.length < 3) return { treffer: [], ausgeblendet: 0 };
     const eigenesProfil = profiles.list()[0];
     const plz = eigenesProfil && eigenesProfil.plz ? eigenesProfil.plz : '';
-    return mitSchluessel('GET', `/api/v1/suche?q=${encodeURIComponent(q)}&plz=${encodeURIComponent(plz)}`);
+    const ergebnis = await mitSchluessel('GET', `/api/v1/suche?q=${encodeURIComponent(q)}&plz=${encodeURIComponent(plz)}`);
+    const aus = new Set(ausgeblendeteIds());
+    const treffer = (ergebnis.treffer || []).filter((t) => !aus.has(t.id));
+    return { ...ergebnis, treffer, ausgeblendet: (ergebnis.treffer || []).length - treffer.length };
+}
+
+// Eintrag nur für sich selbst ausblenden (bzw. alle wieder einblenden: id = null, aus = false)
+function ausblenden(id, aus = true) {
+    if (id === null && aus === false) {
+        settings.setWert(AUSGEBLENDET_EINSTELLUNG, null);
+        return { ausgeblendet: 0 };
+    }
+    if (typeof id !== 'string' || !id) throw new Error('Kein Eintrag angegeben.');
+    const liste = new Set(ausgeblendeteIds());
+    if (aus) liste.add(id); else liste.delete(id);
+    settings.setWert(AUSGEBLENDET_EINSTELLUNG, liste.size ? JSON.stringify([...liste].slice(-500)) : null);
+    return { ausgeblendet: liste.size };
+}
+
+// Eintrag an AP Services melden. Kennt der Server die Meldefunktion noch nicht (ältere Fassung des
+// Dienstes), öffnet sich stattdessen eine vorbereitete E-Mail an AP Services.
+async function melden(treffer, grund, text) {
+    if (!treffer || typeof treffer.id !== 'string') throw new Error('Kein Eintrag angegeben.');
+    if (!MELDEGRUENDE.includes(grund)) throw new Error(FEHLERTEXTE.grund_fehlt);
+    const hinweis = String(text || '').trim().slice(0, 500);
+    try {
+        const erg = await mitSchluessel('POST', '/api/v1/meldung', { eintrag: treffer.id, grund, text: hinweis });
+        return { gemeldet: true, weg: 'server', bereits: Boolean(erg.bereits) };
+    } catch (err) {
+        if (err.code !== 'nicht_gefunden') throw err;
+        const betreff = 'Meldung im AP Online-Adressbuch';
+        const inhalt = [`Eintrag: ${[treffer.vorname, treffer.name].filter(Boolean).join(' ')}, ${treffer.plz || ''} ${treffer.ort || ''}`,
+            `Eintrags-ID: ${treffer.id}`, `Grund: ${grund}`, hinweis ? `Hinweis: ${hinweis}` : ''].filter(Boolean).join('\n');
+        await umgebung.mailOeffnen(`mailto:${MELDE_EMAIL}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(inhalt)}`);
+        return { gemeldet: true, weg: 'email' };
+    }
 }
 
 // Übernimmt einen Treffer ins lokale Adressbuch. Ist die Adresse dort schon
@@ -198,4 +251,4 @@ function uebernehmen(treffer) {
     return { kunde, neu: true };
 }
 
-module.exports = { status, speichern, loeschen, suche, uebernehmen, umgebung, EINWILLIGUNG_VERSION };
+module.exports = { status, speichern, loeschen, suche, uebernehmen, melden, ausblenden, umgebung, EINWILLIGUNG_VERSION };

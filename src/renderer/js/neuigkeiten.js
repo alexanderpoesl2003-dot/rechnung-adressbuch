@@ -7,6 +7,17 @@
 
 const NEUIGKEITEN = [
     {
+        version: '0.10.0',
+        tour: 'datenspeicherort',
+        punkte: [
+            'Neu: Sie bestimmen, wo Ihre Daten liegen – unter Einstellungen → Datenspeicherort. Beim Wechsel werden die Daten kopiert und geprüft; der bisherige Stand bleibt als Sicherheit unverändert liegen.',
+            'Nach dem Ende der Testphase bleiben Ihre Daten zugänglich: Ansehen, Drucken, Exportieren und Datensicherung sind weiter möglich. Die Testphase kündigt das rechtzeitig an.',
+            'Neu: „Lizenz kaufen“ öffnet direkt die Kaufseite – der Schlüssel kommt nach der Zahlung sofort per E-Mail.',
+            'Online-Adressbuch: Unzutreffende Einträge können Sie jetzt melden oder für sich ausblenden. Die Nutzungsregeln finden Sie im Online-Adressbuch, im Chat und in den Einstellungen.',
+            'Mehr Sicherheit: Das Programm öffnet Ihre Daten immer nur in einem Fenster gleichzeitig, und die technische Grundlage wurde umfassend erneuert.'
+        ]
+    },
+    {
         version: '0.9.2',
         punkte: [
             'Im Artikelstamm stehen jetzt alle MwSt-Sätze zur Auswahl, die Sie in Ihren Absenderprofilen angelegt haben – zum Beispiel auch 0 % oder 7,8 %.',
@@ -106,6 +117,10 @@ const TOUREN = {
         { titel: 'Support', ziel: '#chat-eintrag-support', route: 'chat', text: 'Vor der ersten Nachricht bestätigen Sie einmal, dass die Nachrichten über Telegram an AP Services weitergeleitet werden. Bitte keine Passwörter oder Bankdaten schicken.' },
         { titel: 'Chat mit anderen Nutzern', ziel: '#btn-chat-neu', route: 'chat', text: 'In der Vollversion finden Sie hier andere Nutzer und schicken ihnen Nachrichten oder Rechnungen als E-Rechnung – Ende-zu-Ende verschlüsselt.' },
         { titel: 'Einschalten', ziel: '#einstellungen-chat', route: 'einstellungen?bereich=chat', text: 'Unter „Einstellungen → Chat“ schalten Sie den Chat mit anderen Nutzern ein und legen fest, unter welchem Namen Sie sichtbar sind. Ausschalten jederzeit – Ihr Eintrag wird dann sofort gelöscht.' }
+    ],
+    datenspeicherort: [
+        { titel: 'Neu: Datenspeicherort', ziel: '#einstellungen-datenablage', route: 'einstellungen?bereich=datenablage', text: 'Hier sehen Sie, in welchem Ordner Ihre Daten liegen. Mit „Ordner öffnen“ zeigt der Explorer ihn an.' },
+        { titel: 'Anderen Ordner wählen', ziel: '#btn-datenablage-wechseln', route: 'einstellungen?bereich=datenablage', text: 'Ein Klick kopiert alle Daten in einen Ordner Ihrer Wahl und prüft die Kopie. Ihre bisherigen Daten bleiben unverändert am alten Ort liegen.' }
     ],
     'online-adressbuch': [
         { titel: 'Neu: Online-Adressbuch', ziel: '.nav-link[data-route="online-adressbuch"]', route: 'online-adressbuch', text: 'Im neuen Bereich „Online-Adressbuch“ finden Sie Adressen anderer Nutzer des AP Rechnungstools.' },

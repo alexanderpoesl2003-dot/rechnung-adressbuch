@@ -88,6 +88,7 @@ async function renderChat(container, params = {}) {
                 ${einst.teilnahme.aktiv ? '' : `<p class="chat-hinweis">${einst.vollversion
                     ? 'Mit anderen Nutzern chatten und Rechnungen direkt schicken: unter <a href="#/einstellungen?bereich=chat">Einstellungen → Chat</a> einschalten.'
                     : 'Chat mit anderen Nutzern: in der Vollversion enthalten.'}</p>`}
+                <p class="chat-hinweis"><a href="#" id="chat-nutzungsregeln">Nutzungsregeln</a> · Verstöße bitte über „Melden“ im jeweiligen Chat.</p>
             </aside>
             <section class="chat-fenster" id="chat-fenster"></section>
         </div>`));
@@ -96,6 +97,7 @@ async function renderChat(container, params = {}) {
         window.location.hash = `#/chat?mit=${encodeURIComponent(b.dataset.chat)}`;
     }));
     container.querySelector('#btn-chat-neu').addEventListener('click', () => neuerChatDialog(einst));
+    container.querySelector('#chat-nutzungsregeln').addEventListener('click', (e) => { e.preventDefault(); zeigeNutzungsregeln(); });
 
     const fenster = container.querySelector('#chat-fenster');
     if (aktiv === 'support') await renderSupportFenster(fenster, einst);

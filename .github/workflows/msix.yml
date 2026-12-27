@@ -1,14 +1,25 @@
-# Baut die Microsoft-Store-Fassung (MSIX) - getrennt vom Website-Release (release.yml).
+# Windows: Microsoft-Store-Fassung (MSIX) und Website-Installer (EXE) bauen und auf einem echten
+# Windows-Rechner von GitHub prüfen - getrennt vom Website-Release (release.yml), nichts wird
+# veröffentlicht.
 #
-# Auslöser: dieselbe Versionsmarke wie das Website-Release (v*), Pushes auf den Branch
-# microsoft-store oder von Hand unter „Actions“ → „Microsoft Store bauen“.
-# Ergebnis (Artefakt „msix-<version>“):
-#   AP-Rechnungstool-Store-<version>.msix       -> im Partner Center hochladen (Store signiert)
-#   AP-Rechnungstool-Store-<version>-Test.msix  -> zum Ausprobieren ohne Store, dazu
-#   AP-Rechnungstool-Testzertifikat.cer            (Zertifikat vorher installieren, siehe docs/MICROSOFT-STORE.md)
+# Auslöser: Versionsmarke v* (wie das Website-Release), Pushes auf den Branch microsoft-store oder
+# von Hand unter „Actions“ → „Windows: bauen und prüfen“.
+#
+# Prüfungen (Ergebnisse und Bildschirmfotos im Artefakt „windows-pruefung-<version>“):
+#   1. Testsuite unter Windows inkl. offizieller E-Rechnungsprüfung (Mustang)
+#   2. Selbsttest Direktdownload: Beispieldaten im echten %APPDATA%, Lizenzaktivierung, Gerätekennung
+#   3. Store-Paket installieren, Erststart (Übernahmeangebot), Selbsttest mit Paketidentität:
+#      Datenordner außerhalb von AppData, Übernahme als Kopie, Lizenz, Rechnung, E-Rechnung,
+#      Sicherung/Wiederherstellung, Nur-Lese-Modus, exklusive Sperre
+#   4. Deinstallation: Daten bleiben; Neuinstallation: Daten und Lizenz wieder da
+#   5. Website-Installer: stille Installation, Start, Deinstallation ohne Datenverlust
+#   6. Windows App Certification Kit (Microsoft-Zertifizierungstests) am Testpaket
+#
+# Artefakt „msix-<version>“: AP-Rechnungstool-Store-<version>.msix (im Partner Center hochladen,
+# der Store signiert), …-Test.msix + Testzertifikat zum Ausprobieren, Website-Installer.
 # Die Store-Identität kommt aus den Repository-Variablen MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
 # MSSTORE_PUBLISHER_NAME (Partner Center → Produktidentität). Ohne sie entsteht nur ein Probepaket.
-name: Microsoft Store bauen
+name: 'Windows: bauen und prüfen'
 
 on:
   push:
@@ -20,8 +31,9 @@ permissions:
   contents: read
 
 jobs:
-  msix:
+  windows:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -30,14 +42,28 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
       - name: Abhängigkeiten installieren
         run: npm ci
 
-      - name: App bauen (ohne Installer)
+      - name: Version ermitteln
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: '1. Testsuite unter Windows (mit E-Rechnungsprüfung)'
+        env:
+          AP_TESTS_STRENG: '1'
+        run: npm test -- --werkzeuge-laden
+
+      - name: App und Website-Installer bauen
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: |
-          npx electron-builder --win dir --publish never
+        run: npx electron-builder --win nsis dir --publish never
 
       - name: MSIX für den Store
         env:
@@ -47,56 +73,161 @@ jobs:
           MSSTORE_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art store
 
-      - name: MSIX zum Testen (selbst signiert)
+      - name: MSIX zum Testen (selbst signiert, mit Selbsttest)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art test
 
-      - name: Probelauf - installieren, starten, Datenordner prüfen
-        timeout-minutes: 10
+      - name: Store-Paket enthält keinen Selbsttest
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
+          if (Test-Path 'dist/msix/layout-store/resources/app/selbsttest') { throw 'Selbsttest im Store-Paket!' }
+          if (Select-String -Path 'dist/msix/layout-store/AppxManifest.xml' -Pattern 'unvirtualizedResources|appExecutionAlias' -Quiet) { throw 'Store-Manifest enthält Testbestandteile' }
+          Get-Content 'dist/msix/layout-store/AppxManifest.xml'
+
+      - name: '2. Selbsttest Direktdownload-Fassung (ohne Paket)'
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
+          $ziel = 'dist/win-selbsttest'
+          Copy-Item -Recurse dist/win-unpacked $ziel
+          $st = Join-Path $ziel 'resources/app/selbsttest'
+          New-Item -ItemType Directory -Force $st | Out-Null
+          Copy-Item scripts/selbsttest/selbsttest.js, test/hilfen/aktivierung-nachbildung.js, test/hilfen/beispieldaten.js $st
+          Selbsttest-Starten (Resolve-Path "$ziel/AP Rechnungstool.exe").Path 'direkt-anlegen'
+          if (-not (Test-Path "$env:APPDATA\rechnung-adressbuch\rechnung-adressbuch.sqlite")) { throw 'Datenbank nicht im echten AppData' }
+
+      - name: '3a. Store-Paket installieren und normal starten (Übernahmeangebot)'
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
           Import-Certificate -FilePath dist/msix/AP-Rechnungstool-Testzertifikat.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
           $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
           Add-AppxPackage -Path $msix.FullName
           $p = Get-AppxPackage -Name 'APHandel.APRechnungstool.Test'
-          Write-Host "Installiert: $($p.PackageFullName)"
+          Write-Host "Installiert: $($p.PackageFullName) in $($p.InstallLocation)"
           Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!APRechnungstool"
-          Start-Sleep -Seconds 40
-          $laeuft = Get-Process | Where-Object { $_.Path -like "*$($p.PackageFamilyName.Split('_')[0])*" }
-          if (-not $laeuft) { throw 'Die App läuft nach dem Start nicht.' }
-          # Daten müssen im echten AppData liegen (nicht virtualisiert, überstehen eine Deinstallation)
-          $echt = Get-ChildItem $env:APPDATA -Recurse -Filter 'rechnung-adressbuch.sqlite' -ErrorAction SilentlyContinue
-          $privat = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)") -Recurse -Filter 'rechnung-adressbuch.sqlite' -ErrorAction SilentlyContinue
-          Write-Host "Datenbank im echten AppData: $($echt.FullName)"
-          Write-Host "Datenbank im privaten Paketordner: $($privat.FullName)"
-          if (-not $echt -or $privat) { throw 'Datenbank liegt nicht im echten AppData-Ordner.' }
-          $laeuft | Stop-Process -Force
-          Remove-AppxPackage -Package $p.PackageFullName
-          if (-not (Test-Path $echt.FullName)) { throw 'Datenbank wurde bei der Deinstallation gelöscht.' }
-          Write-Host 'Probelauf bestanden: App startet, Daten im echten AppData, Deinstallation lässt Daten stehen.'
+          Start-Sleep -Seconds 25
+          Foto '1-store-erststart-uebernahmeangebot'
+          $laeuft = Get-Process -Name 'AP Rechnungstool' -ErrorAction SilentlyContinue
+          if (-not $laeuft) { throw 'Die Store-App läuft nach dem Start nicht.' }
+          $laeuft | ForEach-Object { Write-Host "Prozess $($_.Id): $($_.Path) Fenster: '$($_.MainWindowTitle)'" }
+          Programm-Beenden 'AP Rechnungstool'
+          if (Test-Path "$env:USERPROFILE\AP Rechnungstool\rechnung-adressbuch.sqlite") { throw 'Ohne Zustimmung wurden Daten angelegt/übernommen' }
 
-      - name: Windows App Certification Kit (Hinweise, nicht blockierend)
-        continue-on-error: true
-        timeout-minutes: 20
+      - name: '3b. Selbsttest im Store-Paket (Paketidentität)'
+        timeout-minutes: 10
         shell: powershell
         run: |
-          $appcert = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
-          if (-not (Test-Path $appcert)) { Write-Host 'Certification Kit auf diesem Rechner nicht vorhanden.'; exit 0 }
+          . scripts/selbsttest/windows-hilfen.ps1
+          Selbsttest-Starten "$env:LOCALAPPDATA\Microsoft\WindowsApps\aprt-selbsttest.exe" 'store-erststart'
+          $db = "$env:USERPROFILE\AP Rechnungstool\rechnung-adressbuch.sqlite"
+          if (-not (Test-Path $db)) { throw "Datenbank von außen nicht sichtbar (umgeleitet?): $db" }
+          $pfn = (Get-AppxPackage -Name 'APHandel.APRechnungstool.Test').PackageFamilyName
+          $privat = Get-ChildItem "$env:LOCALAPPDATA\Packages\$pfn" -Recurse -Filter 'rechnung-adressbuch.sqlite' -ErrorAction SilentlyContinue
+          if ($privat) { throw "Datenbank im privaten Paketordner: $($privat.FullName)" }
+          Write-Host "Datenbank im echten Ordner: $db ($((Get-Item $db).Length) Bytes)"
+          Get-ChildItem "$env:USERPROFILE\AP Rechnungstool" | Format-Table Name, Length, LastWriteTime
+
+      - name: '3c. Store-App mit übernommenen Daten starten'
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
+          $p = Get-AppxPackage -Name 'APHandel.APRechnungstool.Test'
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!APRechnungstool"
+          $fenster = Fenster-Abwarten 'AP Rechnungstool' 60
+          Start-Sleep -Seconds 8
+          Foto '2-store-mit-daten'
+          Write-Host "Fenster: '$($fenster[0].MainWindowTitle)'"
+          # Zweiter Start derselben Fassung: holt das Fenster nach vorn, kein zweites Programm
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!APRechnungstool"
+          Start-Sleep -Seconds 8
+          $fensterNachher = Get-Process -Name 'AP Rechnungstool' | Where-Object { $_.MainWindowTitle }
+          if (@($fensterNachher).Count -ne 1) { throw "Erwartet genau ein Fenster, gefunden: $(@($fensterNachher).Count)" }
+          Programm-Beenden 'AP Rechnungstool'
+
+      - name: '4. Deinstallieren (Daten bleiben) und neu installieren (Daten und Lizenz wieder da)'
+        timeout-minutes: 15
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
+          $db = "$env:USERPROFILE\AP Rechnungstool\rechnung-adressbuch.sqlite"
+          $vorher = Datei-Hash $db
+          $p = Get-AppxPackage -Name 'APHandel.APRechnungstool.Test'
+          Remove-AppxPackage -Package $p.PackageFullName
+          if (Get-AppxPackage -Name 'APHandel.APRechnungstool.Test') { throw 'Deinstallation fehlgeschlagen' }
+          $nachher = Datei-Hash $db
+          if (-not $nachher) { throw 'Datenbank wurde bei der Deinstallation gelöscht!' }
+          if ($nachher -ne $vorher) { throw 'Datenbank wurde bei der Deinstallation verändert!' }
+          Write-Host "Nach Deinstallation unverändert vorhanden: $db ($nachher)"
           $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
-          & $appcert reset
-          & $appcert test -appxpackagepath $msix.FullName -reportoutputpath dist/msix/wack-bericht.xml
-          if (Test-Path dist/msix/wack-bericht.xml) { Select-String -Path dist/msix/wack-bericht.xml -Pattern 'OVERALL_RESULT' }
+          Add-AppxPackage -Path $msix.FullName
+          Selbsttest-Starten "$env:LOCALAPPDATA\Microsoft\WindowsApps\aprt-selbsttest.exe" 'store-nach-neuinstallation'
 
-      - name: Version ermitteln
-        id: v
-        shell: bash
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: '5. Website-Installer: still installieren, starten, deinstallieren ohne Datenverlust'
+        timeout-minutes: 15
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
+          $setup = Get-ChildItem dist -Filter 'AP-Rechnungstool-Setup-*.exe' | Select-Object -First 1
+          Write-Host "Installer: $($setup.Name) ($([math]::Round($setup.Length / 1MB, 1)) MB)"
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\AP Rechnungstool\AP Rechnungstool.exe"
+          if (-not (Test-Path $exe)) { $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'AP Rechnungstool.exe' | Select-Object -First 1).FullName }
+          if (-not $exe) { throw 'Installierte Programmdatei nicht gefunden' }
+          Write-Host "Installiert: $exe"
+          $db = "$env:APPDATA\rechnung-adressbuch\rechnung-adressbuch.sqlite"
+          Start-Process -FilePath $exe
+          $fenster = Fenster-Abwarten 'AP Rechnungstool' 60
+          Start-Sleep -Seconds 8
+          Foto '3-website-version'
+          Write-Host "Fenster: '$($fenster[0].MainWindowTitle)'"
+          Programm-Beenden 'AP Rechnungstool'
+          $vorher = Datei-Hash $db
+          $deinst = Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe' | Select-Object -First 1
+          Start-Process -FilePath $deinst.FullName -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          if (Test-Path $exe) { throw 'Programm nach Deinstallation noch vorhanden' }
+          $nachher = Datei-Hash $db
+          if (-not $nachher -or $nachher -ne $vorher) { throw 'Daten bei der Deinstallation verändert oder gelöscht' }
+          Write-Host "Deinstalliert, Daten unverändert: $db"
 
-      - uses: actions/upload-artifact@v4
+      - name: '6. Windows App Certification Kit (Microsoft-Zertifizierungstests)'
+        timeout-minutes: 30
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appcert = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit' -Filter appcert.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $appcert) { Write-Host '::warning::Windows App Certification Kit auf diesem Rechner nicht vorhanden'; exit 0 }
+          Get-AppxPackage -Name 'APHandel.APRechnungstool.Test' | Remove-AppxPackage
+          $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
+          $bericht = 'C:\selbsttest\wack-bericht.xml'
+          & $appcert.FullName reset
+          & $appcert.FullName test -appxpackagepath $msix.FullName -reportoutputpath $bericht
+          if (-not (Test-Path $bericht)) { throw 'Kein WACK-Bericht erzeugt' }
+          [xml] $x = Get-Content $bericht
+          Write-Host "Gesamtergebnis: $($x.REPORT.OVERALL_RESULT)"
+          foreach ($t in $x.SelectNodes('//TEST')) { Write-Host ("  {0,-8} {1}" -f $t.RESULT.'#cdata-section', $t.NAME) }
+          $fehler = $x.SelectNodes("//TEST[RESULT='FAIL']")
+          foreach ($t in $fehler) { Write-Host "::error::WACK: $($t.NAME) - $($t.MESSAGES.InnerText)" }
+          if ($fehler.Count -gt 0) { exit 1 }
+
+      - name: Prüfergebnisse hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-pruefung-${{ steps.v.outputs.version }}
+          path: C:\selbsttest
+          if-no-files-found: warn
+
+      - name: Pakete hochladen
+        uses: actions/upload-artifact@v4
         with:
           name: msix-${{ steps.v.outputs.version }}
           path: |
             dist/msix/*.msix
             dist/msix/*.cer
-            dist/msix/wack-bericht.xml
+            dist/AP-Rechnungstool-Setup-*.exe
           if-no-files-found: error

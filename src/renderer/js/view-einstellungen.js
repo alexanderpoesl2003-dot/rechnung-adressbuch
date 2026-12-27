@@ -51,6 +51,7 @@ async function renderEinstellungen(container, params = {}) {
             <h2>Datenschutz</h2>
             <p>Was die App speichert und wann sie eine Verbindung aufbaut.</p>
             <button class="btn" id="btn-datenschutz">Datenschutzhinweis anzeigen</button>
+            <button class="btn" id="btn-nutzungsregeln">Nutzungsregeln der Online-Funktionen</button>
 
             <h2>Hilfe und Kontakt</h2>
             <p>Fragen, Probleme oder Wünsche? Melden Sie sich gern direkt beim Entwickler.</p>
@@ -66,6 +67,7 @@ async function renderEinstellungen(container, params = {}) {
     container.querySelector('#btn-neuigkeiten').addEventListener('click', () => zeigeNeuigkeitenDialog(null, false));
     container.querySelector('#btn-entwickler-kontakt').addEventListener('click', zeigeEntwicklerKontakt);
     container.querySelector('#btn-datenschutz').addEventListener('click', zeigeDatenschutzHinweis);
+    container.querySelector('#btn-nutzungsregeln').addEventListener('click', zeigeNutzungsregeln);
 
     container.querySelector('#btn-backup').addEventListener('click', async () => {
         try {

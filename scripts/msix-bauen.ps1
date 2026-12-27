@@ -5,7 +5,8 @@
 #                                               Umgebungsvariablen MSSTORE_IDENTITY_NAME,
 #                                               MSSTORE_PUBLISHER, MSSTORE_PUBLISHER_NAME.
 #   powershell -File scripts/msix-bauen.ps1 -Art test    -> mit selbst erzeugtem Zertifikat signiertes Paket
-#                                               zum Ausprobieren ohne Store (Zertifikat liegt bei).
+#                                               zum Ausprobieren ohne Store (Zertifikat liegt bei);
+#                                               enthält zusätzlich den Selbsttest (scripts/selbsttest).
 param(
     [ValidateSet('store', 'test')] [string] $Art = 'test'
 )
@@ -43,6 +44,27 @@ New-Item -ItemType Directory -Force -Path $layout | Out-Null
 Copy-Item -Path (Join-Path $quelle '*') -Destination $layout -Recurse
 Copy-Item -Path (Join-Path $wurzel 'build/appx/Assets') -Destination $layout -Recurse
 
+$erweiterungen = ''
+if ($Art -eq 'test') {
+    # Nur Testpaket: Selbsttest (scripts/selbsttest) und ein Befehlsaufruf mit Paketidentität
+    # (aprt-selbsttest.exe), damit der Workflow den Selbsttest im Paket starten kann.
+    $selbsttest = Join-Path $layout 'resources/app/selbsttest'
+    New-Item -ItemType Directory -Force -Path $selbsttest | Out-Null
+    Copy-Item -Path (Join-Path $wurzel 'scripts/selbsttest/selbsttest.js') -Destination $selbsttest
+    Copy-Item -Path (Join-Path $wurzel 'test/hilfen/aktivierung-nachbildung.js') -Destination $selbsttest
+    Copy-Item -Path (Join-Path $wurzel 'test/hilfen/beispieldaten.js') -Destination $selbsttest
+    $erweiterungen = @"
+
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="$exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="aprt-selbsttest.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+"@
+}
+
 $esc = { param($s) [System.Security.SecurityElement]::Escape($s) }
 $manifest = (Get-Content (Join-Path $wurzel 'build/appx/AppxManifest.vorlage.xml') -Raw) `
     -replace '\{\{IDENTITY_NAME\}\}', (& $esc $identitaet) `
@@ -50,7 +72,8 @@ $manifest = (Get-Content (Join-Path $wurzel 'build/appx/AppxManifest.vorlage.xml
     -replace '\{\{PUBLISHER_NAME\}\}', (& $esc $publisherName) `
     -replace '\{\{DISPLAY_NAME\}\}', (& $esc $anzeige) `
     -replace '\{\{EXECUTABLE\}\}', (& $esc $exe) `
-    -replace '\{\{VERSION\}\}', $version
+    -replace '\{\{VERSION\}\}', $version `
+    -replace '\{\{ERWEITERUNGEN\}\}', $erweiterungen
 Set-Content -Path (Join-Path $layout 'AppxManifest.xml') -Value $manifest -Encoding UTF8
 
 $kits = 'C:\Program Files (x86)\Windows Kits\10\bin'

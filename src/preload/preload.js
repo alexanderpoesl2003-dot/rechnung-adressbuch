@@ -151,7 +151,9 @@ contextBridge.exposeInMainWorld('api', {
         speichern: (daten, einwilligung) => invoke('onlineAdressbuch:speichern', daten, einwilligung),
         loeschen: () => invoke('onlineAdressbuch:loeschen'),
         suche: (begriff) => invoke('onlineAdressbuch:suche', begriff),
-        uebernehmen: (treffer) => invoke('onlineAdressbuch:uebernehmen', treffer)
+        uebernehmen: (treffer) => invoke('onlineAdressbuch:uebernehmen', treffer),
+        melden: (treffer, grund, text) => invoke('onlineAdressbuch:melden', treffer, grund, text),
+        ausblenden: (id, aus) => invoke('onlineAdressbuch:ausblenden', id, aus)
     },
     einheiten: {
         list: () => invoke('einheiten:list')

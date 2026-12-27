@@ -2,6 +2,11 @@
 // Adressen anderer Nutzer suchen und übernehmen sowie den eigenen Eintrag
 // verwalten. Veröffentlicht wird nur mit angehakter Einwilligung und erst nach
 // Bestätigung per E-Mail sichtbar.
+const ONLINE_MODERATION_TEXT = {
+    pruefung: 'Ihr Eintrag wurde mehrfach gemeldet und ist bis zur Prüfung durch AP Services ausgeblendet.',
+    gesperrt: 'Ihr Eintrag wurde von AP Services gesperrt und ist nicht mehr auffindbar. Bei Fragen: ap-handel@gmx.de'
+};
+
 const ONLINE_STATUS_TEXT = {
     sichtbar: ['Sichtbar', 'status-finalisiert', 'Ihr Eintrag kann von anderen Nutzern gefunden werden.'],
     unbestaetigt: ['Wartet auf Bestätigung', 'status-entwurf', 'Wir haben Ihnen eine E-Mail geschickt. Erst nach dem Klick auf den Link darin wird Ihr Eintrag sichtbar.']
@@ -32,6 +37,7 @@ async function renderOnlineAdressbuch(container) {
                 Im Online-Adressbuch finden Sie Adressen anderer Nutzer des AP Rechnungstools, die ihre Kontaktdaten
                 ausdrücklich freigegeben haben. Mit „Zu meinem Adressbuch hinzufügen“ speichern Sie eine gefundene Adresse als Kunde in Ihrem eigenen Adressbuch.
                 Die Verbindung zum Server ist verschlüsselt (HTTPS).
+                Es gelten die <a href="#" id="online-nutzungsregeln">Nutzungsregeln</a>; unzutreffende Einträge können Sie melden.
             </p>
 
             <h2>Adresse suchen</h2>
@@ -49,6 +55,7 @@ async function renderOnlineAdressbuch(container) {
         </div>
     `));
 
+    container.querySelector('#online-nutzungsregeln').addEventListener('click', (e) => { e.preventDefault(); zeigeNutzungsregeln(); });
     const suchFormular = container.querySelector('#online-suche-formular');
     const trefferBox = container.querySelector('#online-treffer');
     suchFormular.addEventListener('submit', async (event) => {
@@ -60,13 +67,23 @@ async function renderOnlineAdressbuch(container) {
         }
         trefferBox.innerHTML = '<div class="hinweis-text">Suche läuft…</div>';
         try {
-            const [{ treffer }, eigeneKunden] = await Promise.all([
+            const [{ treffer, ausgeblendet }, eigeneKunden] = await Promise.all([
                 window.api.onlineAdressbuch.suche(q),
                 window.api.customers.list()
             ]);
             trefferBox.innerHTML = '';
+            if (ausgeblendet) {
+                const hinweis = el(`<div class="hinweis-text klein">${ausgeblendet} von Ihnen ausgeblendete${ausgeblendet === 1 ? 'r Eintrag wird' : ' Einträge werden'} nicht angezeigt.
+                    <a href="#" id="online-einblenden">Alle wieder einblenden</a></div>`);
+                hinweis.querySelector('#online-einblenden').addEventListener('click', async (e) => {
+                    e.preventDefault();
+                    await window.api.onlineAdressbuch.ausblenden(null, false);
+                    suchFormular.requestSubmit();
+                });
+                trefferBox.appendChild(hinweis);
+            }
             if (!treffer.length) {
-                trefferBox.innerHTML = '<div class="hinweis-text">Keine Einträge gefunden.</div>';
+                trefferBox.appendChild(el('<div class="hinweis-text">Keine Einträge gefunden.</div>'));
                 return;
             }
             for (const t of treffer) {
@@ -80,10 +97,35 @@ async function renderOnlineAdressbuch(container) {
                         <div class="karte-zeile">${escapeHtml(z.kontakt)}</div>
                         <div class="karte-aktionen">${vorhanden
                             ? imAdressbuchHtml(vorhanden, 'Bereits in Ihrem Adressbuch')
-                            : '<button class="btn btn-klein btn-primary">+ Zu meinem Adressbuch hinzufügen</button>'}</div>
+                            : '<button class="btn btn-klein btn-primary" data-aktion="hinzufuegen">+ Zu meinem Adressbuch hinzufügen</button>'}</div>
+                        <div class="karte-aktionen klein">
+                            <button class="btn btn-klein btn-link" data-aktion="melden">Melden</button>
+                            <button class="btn btn-klein btn-link" data-aktion="ausblenden">Ausblenden</button>
+                        </div>
                     </div>
                 `);
-                const knopf = karte.querySelector('.karte-aktionen button');
+                karte.querySelector('[data-aktion="melden"]').addEventListener('click', async () => {
+                    const eingabe = await meldeDialog(`${z.name} melden`);
+                    if (!eingabe) return;
+                    try {
+                        const erg = await window.api.onlineAdressbuch.melden(t, eingabe.grund, eingabe.text);
+                        alert(erg.weg === 'email'
+                            ? 'Ihr E-Mail-Programm wurde mit einer vorbereiteten Meldung an AP Services geöffnet. Bitte senden Sie die E-Mail ab.'
+                            : (erg.bereits ? 'Sie haben diesen Eintrag bereits gemeldet - AP Services prüft ihn.'
+                                : 'Danke - die Meldung wurde an AP Services geschickt und wird geprüft. Sie können den Eintrag zusätzlich für sich ausblenden.'));
+                    } catch (err) {
+                        showFehler(err.message);
+                    }
+                });
+                karte.querySelector('[data-aktion="ausblenden"]').addEventListener('click', async () => {
+                    try {
+                        await window.api.onlineAdressbuch.ausblenden(t.id, true);
+                        karte.remove();
+                    } catch (err) {
+                        showFehler(err.message);
+                    }
+                });
+                const knopf = karte.querySelector('[data-aktion="hinzufuegen"]');
                 if (knopf) knopf.addEventListener('click', async () => {
                     try {
                         const { kunde, neu } = await window.api.onlineAdressbuch.uebernehmen(t);
@@ -118,6 +160,7 @@ async function renderEigenerOnlineEintrag(box) {
     box.innerHTML = '';
     box.appendChild(el(`
         <form class="formular" id="online-eintrag-formular">
+            ${eintrag && eintrag.moderation && ONLINE_MODERATION_TEXT[eintrag.moderation] ? `<p class="hinweis-box">${escapeHtml(ONLINE_MODERATION_TEXT[eintrag.moderation])}</p>` : ''}
             <div class="online-status">
                 ${statusInfo
                     ? `<span class="status ${statusInfo[1]}">${statusInfo[0]}</span> <span class="hinweis-text">${statusInfo[2]}</span>`

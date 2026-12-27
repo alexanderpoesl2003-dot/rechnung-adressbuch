@@ -14,6 +14,8 @@ const Module = require('module');
 
 const WURZEL = path.join(__dirname, '..');
 const DIENST = process.env.AP_ADRESSBUCH_PROJEKT || path.join(WURZEL, '..', 'ap-adressbuch');
+const vorhanden = fs.existsSync(path.join(DIENST, 'server.js'));
+const optionen = { skip: vorhanden ? false : `Adressbuch-Dienst nicht gefunden (${DIENST})` };
 const PORT = 26086;
 const URL_DIENST = `http://127.0.0.1:${PORT}`;
 
@@ -55,6 +57,7 @@ let datenOrdner;
 let dienst;
 
 before(async () => {
+    if (!vorhanden) return;
     datenOrdner = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-adressbuch-test-'));
     dienst = spawn(process.execPath, [path.join(DIENST, 'server.js')], {
         env: { ...process.env, PORT: String(PORT), DATA_DIR: datenOrdner, MAIL_MODUS: 'testpostfach', OEFFENTLICHE_URL: URL_DIENST },
@@ -67,6 +70,7 @@ before(async () => {
 });
 
 after(() => {
+    if (!vorhanden) return;
     dienst.kill();
     fs.rmSync(datenOrdner, { recursive: true, force: true });
 });
@@ -76,7 +80,7 @@ const DATEN = { name: 'Bergerhof', vorname: 'Lena', strasse: 'Hofweg 3', plz: '8
 const letzteMail = () => JSON.parse(fs.readFileSync(path.join(datenOrdner, 'testpostfach.json'), 'utf8'))[0];
 const linkAus = (mail, art) => new RegExp(`${art}\\?t=([A-Za-z0-9_-]+)`).exec(mail.text)[1];
 
-test('Status ohne bisherige Nutzung nimmt keinen Kontakt zum Server auf', async () => {
+test('Status ohne bisherige Nutzung nimmt keinen Kontakt zum Server auf', optionen, async () => {
     ALS('a');
     const s = await adressbuch.status();
     assert.strictEqual(s.eintrag, null);
@@ -84,14 +88,14 @@ test('Status ohne bisherige Nutzung nimmt keinen Kontakt zum Server auf', async 
     assert.ok(s.einwilligung.text.includes('widerrufen'));
 });
 
-test('Ohne Einwilligung wird nichts veröffentlicht', async () => {
+test('Ohne Einwilligung wird nichts veröffentlicht', optionen, async () => {
     ALS('a');
     await assert.rejects(adressbuch.speichern(DATEN, false), /Einwilligung/);
     await assert.rejects(adressbuch.speichern(DATEN), /Einwilligung/);
     assert.strictEqual(anfragen, 0);
 });
 
-test('Eintrag ist erst nach Bestätigung per E-Mail auffindbar', async () => {
+test('Eintrag ist erst nach Bestätigung per E-Mail auffindbar', optionen, async () => {
     ALS('a');
     const r = await adressbuch.speichern(DATEN, true);
     assert.strictEqual(r.eintrag.status, 'unbestaetigt');
@@ -119,7 +123,7 @@ test('Eintrag ist erst nach Bestätigung per E-Mail auffindbar', async () => {
     assert.strictEqual((await adressbuch.status()).eintrag.status, 'sichtbar');
 });
 
-test('Änderung der E-Mail-Adresse verlangt erneute Bestätigung, andere Änderungen nicht', async () => {
+test('Änderung der E-Mail-Adresse verlangt erneute Bestätigung, andere Änderungen nicht', optionen, async () => {
     ALS('a');
     let r = await adressbuch.speichern({ ...DATEN, telefon: '08561 1234' }, true);
     assert.strictEqual(r.eintrag.status, 'sichtbar');
@@ -132,14 +136,14 @@ test('Änderung der E-Mail-Adresse verlangt erneute Bestätigung, andere Änderu
     assert.strictEqual((await adressbuch.suche('berger')).treffer.length, 1);
 });
 
-test('Ungültige Eingaben werden mit verständlicher Meldung abgelehnt', async () => {
+test('Ungültige Eingaben werden mit verständlicher Meldung abgelehnt', optionen, async () => {
     ALS('b');
     await assert.rejects(adressbuch.speichern({ ...DATEN, email: 'keine-mail' }, true), /E-Mail-Adresse ist ungültig/);
     await assert.rejects(adressbuch.speichern({ ...DATEN, ort: '' }, true), /Ort/);
     assert.deepStrictEqual((await adressbuch.suche('be')).treffer, [], 'unter 3 Zeichen keine Suche');
 });
 
-test('Übernehmen legt einen Kunden an, ein zweites Mal kein Duplikat', async () => {
+test('Übernehmen legt einen Kunden an, ein zweites Mal kein Duplikat', optionen, async () => {
     ALS('b');
     const [t] = (await adressbuch.suche('berger')).treffer;
     const erst = adressbuch.uebernehmen(t);
@@ -151,7 +155,7 @@ test('Übernehmen legt einen Kunden an, ein zweites Mal kein Duplikat', async ()
     assert.strictEqual(kunden.length, 1);
 });
 
-test('Löschlink löscht erst nach Bestätigung (POST), nicht beim bloßen Aufruf', async () => {
+test('Löschlink löscht erst nach Bestätigung (POST), nicht beim bloßen Aufruf', optionen, async () => {
     ALS('b');
     await adressbuch.speichern({ ...DATEN, name: 'Gruberhof', email: 'gruber@hof.example' }, true);
     const mail = letzteMail();
@@ -165,7 +169,7 @@ test('Löschlink löscht erst nach Bestätigung (POST), nicht beim bloßen Aufru
     assert.strictEqual((await adressbuch.suche('gruber')).treffer.length, 0);
 });
 
-test('Widerruf in der App löscht den Eintrag sofort', async () => {
+test('Widerruf in der App löscht den Eintrag sofort', optionen, async () => {
     ALS('a');
     assert.deepStrictEqual(await adressbuch.loeschen(), { geloescht: true });
     assert.strictEqual((await adressbuch.status()).eintrag, null);
@@ -173,7 +177,7 @@ test('Widerruf in der App löscht den Eintrag sofort', async () => {
     assert.deepStrictEqual((await adressbuch.suche('berger')).treffer, []);
 });
 
-test('Unbekannter Schlüssel wird automatisch ersetzt', async () => {
+test('Unbekannter Schlüssel wird automatisch ersetzt', optionen, async () => {
     ALS('a');
     speicher.set('online_adressbuch_schluessel', 'klar:00000000-0000-0000-0000-000000000000.' + 'x'.repeat(43));
     const s = await adressbuch.status();
@@ -181,13 +185,13 @@ test('Unbekannter Schlüssel wird automatisch ersetzt', async () => {
     assert.notStrictEqual(speicher.get('online_adressbuch_schluessel').slice(5, 41), '00000000-0000-0000-0000-000000000000');
 });
 
-test('Server lehnt Anfragen ohne gültigen Schlüssel ab', async () => {
+test('Server lehnt Anfragen ohne gültigen Schlüssel ab', optionen, async () => {
     assert.strictEqual((await fetch(`${URL_DIENST}/api/v1/suche?q=berger`)).status, 401);
     const r = await fetch(`${URL_DIENST}/api/v1/eintrag`, { headers: { Authorization: 'Bearer quatsch' } });
     assert.strictEqual(r.status, 401);
 });
 
-test('Unverschlüsseltes HTTP zu einem fremden Server wird verweigert', async () => {
+test('Unverschlüsseltes HTTP zu einem fremden Server wird verweigert', optionen, async () => {
     const vorher = adressbuch.umgebung.url;
     adressbuch.umgebung.url = 'http://adressbuch.example';
     try {

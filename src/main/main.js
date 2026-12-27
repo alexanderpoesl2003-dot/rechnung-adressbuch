@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, MenuItem, Notification } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { datenStarten } = require('./datenstart');
 const settings = require('./models/settings');
 const { registerIpcHandlers } = require('./ipc/register');
@@ -10,6 +11,11 @@ const { hintergrundAbgleich } = require('./services/lizenz');
 const chat = require('./services/chat');
 
 let mainWindow = null;
+
+// Selbsttest für die Windows-Prüfung (nur in Testbauten vorhanden, siehe scripts/selbsttest/)
+const selbsttestDatei = path.join(__dirname, '..', '..', 'selbsttest', 'selbsttest.js');
+const selbsttest = process.argv.some((a) => a.startsWith('--ap-selbsttest=')) && fs.existsSync(selbsttestDatei)
+    ? require(selbsttestDatei) : null;
 
 // Bekannter Electron/Windows-Bug: Bei manchen GPU-Treibern bricht die
 // Hardware-Beschleunigung den Fokus/Text-Cursor in Inputs, obwohl Klicks auf
@@ -117,6 +123,10 @@ if (!einzigeInstanz) {
 
 app.whenReady().then(async () => {
     if (!einzigeInstanz) return;
+    if (selbsttest) {
+        app.exit(await selbsttest.ausfuehren());
+        return;
+    }
     const start = await datenStarten();
     if (!start.ok) {
         app.quit();
