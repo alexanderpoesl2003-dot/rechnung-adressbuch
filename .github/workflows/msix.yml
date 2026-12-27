@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Update-Test braucht den Stand von 0.9.2 (test/update-und-archiv.test.js)
 
       - uses: actions/setup-node@v4
         with:
