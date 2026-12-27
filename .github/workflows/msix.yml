@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Abhängigkeiten installieren
@@ -37,7 +37,6 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          npm run prep:win-native
           npx electron-builder --win dir --publish never
 
       - name: MSIX für den Store

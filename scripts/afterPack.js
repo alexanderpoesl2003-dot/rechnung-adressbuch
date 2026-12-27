@@ -50,29 +50,27 @@ module.exports = async function afterPack(context) {
 
     console.log(`afterPack: ${kopiert} fehlende production-dependency-Pfad(e) nachkopiert (Whitelist-Größe: ${whitelist.length}).`);
 
-    // better-sqlite3 ist ein natives Modul und kann von macOS aus nicht für
-    // Windows kompiliert werden - das oben kopierte better_sqlite3.node stammt
-    // aus dem lokalen (macOS-)node_modules und ist für Windows unbrauchbar.
-    // Es wird hier durch das echte, per "npm run prep:win-native" separat
-    // heruntergeladene Windows-x64-Prebuilt ersetzt.
-    if (context.electronPlatformName === 'win32') {
-        const winNativeDatei = path.join(
-            projectRoot, '.native-cache', 'better-sqlite3-win32-x64', 'build', 'Release', 'better_sqlite3.node'
-        );
-        const zielNativeDatei = path.join(ziel, 'better-sqlite3', 'build', 'Release', 'better_sqlite3.node');
-
-        if (!fs.existsSync(winNativeDatei)) {
-            throw new Error(
-                `Windows-x64-Prebuilt für better-sqlite3 fehlt (${winNativeDatei}). ` +
-                'Vorher "npm run prep:win-native" ausführen.'
-            );
-        }
-
-        fs.mkdirSync(path.dirname(zielNativeDatei), { recursive: true });
-        fs.copyFileSync(winNativeDatei, zielNativeDatei);
-        console.log('afterPack: better_sqlite3.node durch echtes Windows-x64-Prebuilt ersetzt.');
-    }
+    betterSqliteVerschlanken(ziel, context);
 };
+
+// better-sqlite3 (ab 13) bringt seine fertigen Binärdateien für alle Plattformen als Node-API-Module
+// mit (prebuilds/<plattform>-<arch>.node, laufen unter Node und Electron) - ein eigenes Windows-Binary
+// ist nicht mehr nötig. Im fertigen Programm wird nur die Datei der Zielplattform gebraucht; die
+// übrigen Binärdateien und die C-Quellen (deps/, src/, ca. 25 MB) werden aus dem Build entfernt.
+function betterSqliteVerschlanken(nodeModules, context) {
+    const { Arch } = require('builder-util');
+    const modul = path.join(nodeModules, 'better-sqlite3');
+    const zielDatei = `${context.electronPlatformName}-${Arch[context.arch]}.node`;
+    const prebuilds = path.join(modul, 'prebuilds');
+    if (!fs.existsSync(path.join(prebuilds, zielDatei))) {
+        throw new Error(`better-sqlite3: Binärdatei ${zielDatei} fehlt in ${prebuilds}.`);
+    }
+    for (const datei of fs.readdirSync(prebuilds)) {
+        if (datei !== zielDatei) fs.rmSync(path.join(prebuilds, datei), { force: true });
+    }
+    for (const ordner of ['deps', 'src']) fs.rmSync(path.join(modul, ordner), { recursive: true, force: true });
+    console.log(`afterPack: better-sqlite3 auf ${zielDatei} beschränkt.`);
+}
 
 // Auf macOS liegt das node_modules-Verzeichnis der App verschachtelt im
 // .app-Bundle ("<Produktname>.app/Contents/Resources/app/node_modules"),

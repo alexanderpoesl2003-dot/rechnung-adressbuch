@@ -8,24 +8,23 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "prep:win-native": "node scripts/fetch-win-native.js",
-    "dist": "npm run prep:win-native && electron-builder --win",
+    "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "postinstall": "electron-builder install-app-deps"
+    "test": "node scripts/tests.js"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
-    "better-sqlite3": "^11.9.1",
+    "better-sqlite3": "^13.2.0",
     "call-bind-apply-helpers": "^1.0.2",
-    "electron-updater": "^6.3.9",
+    "electron-updater": "^6.8.11",
     "iconv-lite": "^0.6.3",
-    "nodemailer": "^10.0.9",
+    "nodemailer": "^10.6.11",
     "pdf-lib": "^1.17.1",
     "pdfkit": "^0.15.2"
   },
   "devDependencies": {
-    "electron": "^32.2.7",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "de.poesl.rechnung-adressbuch",
@@ -85,6 +84,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false
+    },
+    "npmRebuild": false
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
     }
   }
 }

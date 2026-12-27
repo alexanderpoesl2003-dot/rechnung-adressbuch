@@ -42,7 +42,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Abhängigkeiten installieren
@@ -59,9 +59,9 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then npm run dist:mac -- --publish always; else npm run dist -- --publish always; fi
 
-      - name: Mac - Datenbankmodul ist für Intel (x64) gebaut
+      - name: Mac - Datenbankmodul ist für Intel (x64) enthalten
         if: runner.os == 'macOS'
         run: |
-          datei=$(find dist -path '*AP Rechnungstool.app*' -name better_sqlite3.node | head -1)
+          datei=$(find dist -path '*AP Rechnungstool.app*' -path '*better-sqlite3/prebuilds/*' -name '*.node' | head -1)
           echo "$datei"; file "$datei"
           file "$datei" | grep -q x86_64

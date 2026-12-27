@@ -3,7 +3,10 @@
 // das settings-Modul wird durch einen Speicher im Arbeitsspeicher ersetzt.
 // Gegenstelle ist der ECHTE Aktivierungsdienst aus dem Lizenzverwaltungs-
 // Projekt, gestartet mit EIGENEN Test-Schlüsseln (AP_TESTMODUS=1).
-// Pfad zum Dienst: AP_AKTIVIERUNG_PROJEKT oder ../../AP Lizenzverwaltung/lizenzverwaltung/aktivierung
+// Pfad zum Dienst: AP_AKTIVIERUNG_PROJEKT, sonst ../ap-aktivierung (Server) bzw.
+// ../../AP Lizenzverwaltung/lizenzverwaltung/aktivierung (Entwicklungsrechner). Ohne Dienst werden die
+// Tests als übersprungen gemeldet (z. B. auf GitHub) - test/lizenz-ablauf.test.js prüft die App-Seite
+// dann gegen eine Nachbildung des Dienstes.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('child_process');
@@ -15,7 +18,11 @@ const Module = require('module');
 
 const WURZEL = path.join(__dirname, '..');
 const DIENST = process.env.AP_AKTIVIERUNG_PROJEKT
-    || path.join(WURZEL, '..', '..', 'AP Lizenzverwaltung', 'lizenzverwaltung', 'aktivierung');
+    || [path.join(WURZEL, '..', 'ap-aktivierung'), path.join(WURZEL, '..', '..', 'AP Lizenzverwaltung', 'lizenzverwaltung', 'aktivierung')]
+        .find((p) => fs.existsSync(path.join(p, 'server.js')))
+    || path.join(WURZEL, '..', 'ap-aktivierung');
+const vorhanden = fs.existsSync(path.join(DIENST, 'server.js'));
+const optionen = { skip: vorhanden ? false : `Aktivierungsdienst nicht gefunden (${DIENST})` };
 const PORT = 26069;
 const ADMIN_PORT = 26070;
 const ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
@@ -82,7 +89,7 @@ async function aufAnderemRechnerAktivieren(schluessel, rohId) {
 }
 
 before(async () => {
-    assert.ok(fs.existsSync(path.join(DIENST, 'server.js')), `Aktivierungsdienst nicht gefunden: ${DIENST}`);
+    if (!vorhanden) return;
     datenOrdner = fs.mkdtempSync(path.join(os.tmpdir(), 'rechnungstool-aktivierung-test-'));
     fs.writeFileSync(path.join(datenOrdner, 'aktivierungsschluessel.pem'), aktivierungPaar.privateKey.export({ type: 'pkcs8', format: 'pem' }));
     fs.writeFileSync(path.join(datenOrdner, 'test-lizenz-public.pem'), lizenzPaar.publicKey.export({ type: 'spki', format: 'pem' }));
@@ -107,6 +114,7 @@ before(async () => {
 });
 
 after(() => {
+    if (!vorhanden) return;
     dienst.kill();
     fs.rmSync(datenOrdner, { recursive: true, force: true });
 });
@@ -121,7 +129,7 @@ beforeEach(() => {
     online();
 });
 
-test('aktivierung-format.js ist in Rechnungstool und Dienst byte-identisch', () => {
+test('aktivierung-format.js ist in Rechnungstool und Dienst byte-identisch', optionen, () => {
     const hier = fs.readFileSync(path.join(WURZEL, 'src/main/services/aktivierung-format.js'));
     const dort = fs.readFileSync(path.join(DIENST, 'src/aktivierung-format.js'));
     assert.ok(hier.equals(dort), 'aktivierung-format.js weicht ab');
@@ -129,12 +137,12 @@ test('aktivierung-format.js ist in Rechnungstool und Dienst byte-identisch', () 
 
 // lizenz-format.js darf nicht geändert werden; die beiden Kopien unterscheiden
 // sich seit jeher nur im Kopfkommentar. Verglichen wird deshalb der Code.
-test('lizenz-format.js: Code in Rechnungstool und Dienst identisch', () => {
+test('lizenz-format.js: Code in Rechnungstool und Dienst identisch', optionen, () => {
     const code = (datei) => fs.readFileSync(datei, 'utf8').split('\n').filter((z) => !z.startsWith('//')).join('\n');
     assert.strictEqual(code(path.join(WURZEL, 'src/main/services/lizenz-format.js')), code(path.join(DIENST, 'src/lizenz-format.js')));
 });
 
-test('neuer Schlüssel: online aktivieren, danach offline freigeschaltet', async () => {
+test('neuer Schlüssel: online aktivieren, danach offline freigeschaltet', optionen, async () => {
     const { schluessel } = neueLizenz();
     assert.strictEqual(lizenz.lizenzstatus().grund, 'abgelaufen');
     assert.strictEqual(await lizenz.schluesselEinloesen(schluessel), true);
@@ -147,7 +155,7 @@ test('neuer Schlüssel: online aktivieren, danach offline freigeschaltet', async
     assert.strictEqual(lizenz.lizenzstatus().grund, 'lizenziert');
 });
 
-test('neuer Schlüssel ohne Internet: verständliche Meldung, nichts gespeichert', async () => {
+test('neuer Schlüssel ohne Internet: verständliche Meldung, nichts gespeichert', optionen, async () => {
     offline();
     const { schluessel } = neueLizenz();
     await assert.rejects(lizenz.schluesselEinloesen(schluessel), /Internetverbindung benötigt/);
@@ -155,14 +163,14 @@ test('neuer Schlüssel ohne Internet: verständliche Meldung, nichts gespeichert
     assert.strictEqual(lizenz.lizenzstatus().freigeschaltet, false);
 });
 
-test('Schlüssel schon auf anderem Computer aktiviert -> Meldung', async () => {
+test('Schlüssel schon auf anderem Computer aktiviert -> Meldung', optionen, async () => {
     const { schluessel } = neueLizenz();
     assert.strictEqual(await aufAnderemRechnerAktivieren(schluessel, 'rechner-x'), 200);
     await assert.rejects(lizenz.schluesselEinloesen(schluessel), /bereits auf einem anderen Computer aktiviert/);
     assert.strictEqual(lizenz.lizenzstatus().freigeschaltet, false);
 });
 
-test('ungültiger oder gefälschter Schlüssel -> false, ohne Online-Anfrage', async () => {
+test('ungültiger oder gefälschter Schlüssel -> false, ohne Online-Anfrage', optionen, async () => {
     umgebung.fetch = async () => { throw new Error('darf nicht aufgerufen werden'); };
     const fremd = crypto.generateKeyPairSync('ed25519').privateKey;
     const payload = payloadErstellen({ serial: 5 });
@@ -170,7 +178,7 @@ test('ungültiger oder gefälschter Schlüssel -> false, ohne Online-Anfrage', a
     assert.strictEqual(await lizenz.schluesselEinloesen('AP1.quatsch.quatsch'), false);
 });
 
-test('Token von einem anderen Gerät wird abgelehnt', async () => {
+test('Token von einem anderen Gerät wird abgelehnt', optionen, async () => {
     const { schluessel } = neueLizenz();
     await lizenz.schluesselEinloesen(schluessel);
     aufGeraet('rechner-b'); // z.B. Datenbank auf einen anderen Rechner kopiert
@@ -183,7 +191,7 @@ test('Token von einem anderen Gerät wird abgelehnt', async () => {
     assert.strictEqual(lizenz.lizenzstatus().grund, 'anderer_rechner');
 });
 
-test('manipuliertes Token wird abgelehnt', async () => {
+test('manipuliertes Token wird abgelehnt', optionen, async () => {
     const { schluessel } = neueLizenz();
     await lizenz.schluesselEinloesen(schluessel);
     offline();
@@ -200,7 +208,7 @@ test('manipuliertes Token wird abgelehnt', async () => {
     assert.strictEqual(lizenz.lizenzstatus().freigeschaltet, false);
 });
 
-test('Seriennummer auf der eingebauten Sperrliste -> gesperrt trotz Token', async () => {
+test('Seriennummer auf der eingebauten Sperrliste -> gesperrt trotz Token', optionen, async () => {
     const { schluessel, serial } = neueLizenz();
     await lizenz.schluesselEinloesen(schluessel);
     umgebung.gesperrteSeriennummern.push(serial);
@@ -210,7 +218,7 @@ test('Seriennummer auf der eingebauten Sperrliste -> gesperrt trotz Token', asyn
     assert.throws(() => lizenz.requireLizenz(), /gesperrt/);
 });
 
-test('Bestandsschlüssel ohne Internet: 30 Tage Frist, danach Aktivierung nötig, online wieder frei', async () => {
+test('Bestandsschlüssel ohne Internet: 30 Tage Frist, danach Aktivierung nötig, online wieder frei', optionen, async () => {
     const { schluessel } = neueLizenz();
     speicher.set('lizenz_schluessel', schluessel); // vor dem Update eingelöst, kein Token
     offline();
@@ -231,7 +239,7 @@ test('Bestandsschlüssel ohne Internet: 30 Tage Frist, danach Aktivierung nötig
     assert.strictEqual(status.grund, 'lizenziert');
 });
 
-test('Bestandsschlüssel mit Internet: wird beim Start still aktiviert', async () => {
+test('Bestandsschlüssel mit Internet: wird beim Start still aktiviert', optionen, async () => {
     const { schluessel } = neueLizenz();
     speicher.set('lizenz_schluessel', schluessel);
     assert.strictEqual(await lizenz.hintergrundAbgleich(), false); // war schon frei (Frist), bleibt frei
@@ -239,7 +247,7 @@ test('Bestandsschlüssel mit Internet: wird beim Start still aktiviert', async (
     assert.ok(speicher.get('lizenz_aktivierung_token').startsWith('AP1A.'));
 });
 
-test('geteilter Bestandsschlüssel: der erste Rechner gewinnt, der zweite wird gesperrt', async () => {
+test('geteilter Bestandsschlüssel: der erste Rechner gewinnt, der zweite wird gesperrt', optionen, async () => {
     const { schluessel } = neueLizenz();
     assert.strictEqual(await aufAnderemRechnerAktivieren(schluessel, 'rechner-erster'), 200);
     speicher.set('lizenz_schluessel', schluessel);
@@ -247,7 +255,7 @@ test('geteilter Bestandsschlüssel: der erste Rechner gewinnt, der zweite wird g
     assert.strictEqual(lizenz.lizenzstatus().grund, 'anderer_rechner');
 });
 
-test('Nachprüfung: Sperre greift nach 7 Tagen, Entsperren beim nächsten Start', async () => {
+test('Nachprüfung: Sperre greift nach 7 Tagen, Entsperren beim nächsten Start', optionen, async () => {
     const { schluessel, serial } = neueLizenz();
     await lizenz.schluesselEinloesen(schluessel);
     await admin('/admin/sperren', { serial, gesperrt: true });
@@ -265,7 +273,7 @@ test('Nachprüfung: Sperre greift nach 7 Tagen, Entsperren beim nächsten Start'
     assert.strictEqual(lizenz.lizenzstatus().grund, 'lizenziert');
 });
 
-test('Rechnerwechsel: zurücksetzen, neuer Rechner aktiviert, alter wird bei der Nachprüfung gesperrt', async () => {
+test('Rechnerwechsel: zurücksetzen, neuer Rechner aktiviert, alter wird bei der Nachprüfung gesperrt', optionen, async () => {
     const { schluessel, serial } = neueLizenz();
     await lizenz.schluesselEinloesen(schluessel);
     await admin('/admin/zuruecksetzen', { serial });
@@ -280,7 +288,7 @@ test('Rechnerwechsel: zurücksetzen, neuer Rechner aktiviert, alter wird bei der
     assert.strictEqual(lizenz.lizenzstatus().grund, 'anderer_rechner');
 });
 
-test('nach Zurücksetzen kann der gesperrte Rechner mit "Erneut aktivieren" wieder frei werden', async () => {
+test('nach Zurücksetzen kann der gesperrte Rechner mit "Erneut aktivieren" wieder frei werden', optionen, async () => {
     const { schluessel, serial } = neueLizenz();
     assert.strictEqual(await aufAnderemRechnerAktivieren(schluessel, 'rechner-alt'), 200);
     speicher.set('lizenz_schluessel', schluessel);
@@ -293,7 +301,7 @@ test('nach Zurücksetzen kann der gesperrte Rechner mit "Erneut aktivieren" wied
     assert.strictEqual(lizenz.lizenzstatus().grund, 'lizenziert');
 });
 
-test('Testzeitraum unverändert: ohne Schlüssel 30 Tage frei', () => {
+test('Testzeitraum unverändert: ohne Schlüssel 30 Tage frei', optionen, () => {
     speicher.set('lizenz_installiert_am', new Date().toISOString());
     const status = lizenz.lizenzstatus();
     assert.strictEqual(status.grund, 'testzeitraum');
