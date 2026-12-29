@@ -1,8 +1,9 @@
 # Lizenzbedingungen für das AP Rechnungstool (Stand 27.12.2026, freigegeben am 27.12.2026)
 
 Anbieter: AP-Handel, Inhaber Alexander Pösl, Saubersrieth 4, 92709 Moosbach, Deutschland
-(„Anbieter“). Gilt für die Nutzung der Software „AP Rechnungstool“, gleich ob von
-ap-services-online.de oder aus dem Microsoft Store bezogen. Für den Kauf einer Lizenz gelten
+(„Anbieter“). Gilt für die Nutzung der Software „AP Rechnungstool“ (im Microsoft Store unter
+dem Namen „AP Rechnungstool Pro“), gleich ob von ap-services-online.de oder aus dem Microsoft Store
+bezogen. Für den Kauf einer Lizenz gelten
 zusätzlich die AGB unter ap-services-online.de/agb.
 
 1. **Testphase.** Die Software darf 30 Tage ab dem ersten Start kostenlos zu Testzwecken genutzt

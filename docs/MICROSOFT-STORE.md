@@ -7,7 +7,7 @@ demselben Lizenzsystem:
 |---|---|---|---|
 | Windows – Website (`AP-Rechnungstool-Setup-<v>.exe`) | `release.yml` | eigene Update-Funktion (GitHub-Release) | `%APPDATA%\rechnung-adressbuch` |
 | macOS – Website | `release.yml` | eigene Update-Funktion (GitHub-Release) | `~/Library/Application Support/rechnung-adressbuch` |
-| Windows – Microsoft Store (`AP-Rechnungstool-Store-<v>.msix`) | `msix.yml` | ausschließlich über den Microsoft Store | `%USERPROFILE%\AP Rechnungstool` |
+| Windows – Microsoft Store „AP Rechnungstool Pro“ (`AP-Rechnungstool-Pro-Store-<v>.msix`) | `msix.yml` | ausschließlich über den Microsoft Store | `%USERPROFILE%\AP Rechnungstool` |
 
 In allen Fassungen lässt sich der Datenordner unter **Einstellungen → Datenspeicherort** ändern.
 
@@ -16,6 +16,13 @@ Entwurf angelegt und von Hand freigegeben; das Store-Paket liegt als Artefakt am
 wird von Hand im Partner Center eingereicht (Prüfung durch Microsoft: bis zu drei Werktage).
 
 ## Was in der Store-Fassung anders ist
+
+- **Name:** „AP Rechnungstool Pro“ (reservierter Name im Partner Center) – im Startmenü, im
+  Fenstertitel und in der Seitenleiste (`datenablage.appName()`). Die Website-Fassungen heißen
+  weiter „AP Rechnungstool“.
+- **Produktidentität:** `build/appx/store-identitaet.json` (Partner Center → Produktidentität,
+  übernommen am 29.12.2026). Der Workflow prüft, dass das Manifest genau diese Werte enthält und
+  Windows daraus den Paketfamiliennamen `AlexanderPsl.APRechnungstoolPro_26dm7cqmp5v4m` bildet.
 
 - **Erkennung:** `process.windowsStore` oder Installationsort im `WindowsApps`-Ordner
   (`src/main/datenablage.js: istStoreVersion`).
@@ -56,13 +63,10 @@ Bildschirmfotos: Artefakt `windows-pruefung-<version>`; Pakete: Artefakt `msix-<
    die Support-Kontaktdaten erscheinen im Store-Eintrag.
 2. **Apps und Spiele → Neues Produkt → MSIX- oder PWA-App** → Namen reservieren
    („AP Rechnungstool“).
-3. **Produktverwaltung → Produktidentität:** die Werte als Repository-Variablen bei GitHub
-   eintragen (Settings → Secrets and variables → Actions → Variables):
-   - `MSSTORE_IDENTITY_NAME` = „Package/Identity/Name“
-   - `MSSTORE_PUBLISHER` = „Package/Identity/Publisher“ (beginnt mit `CN=`)
-   - `MSSTORE_PUBLISHER_NAME` = „Package/Properties/PublisherDisplayName“
-   - optional `MSSTORE_DISPLAY_NAME` = reservierter App-Name, falls nicht „AP Rechnungstool“
-   Ohne diese Variablen entsteht nur ein Probepaket mit `-PLATZHALTER` im Namen – nicht hochladen.
+3. **Produktverwaltung → Produktidentität:** erledigt – die Werte stehen in
+   `build/appx/store-identitaet.json`. Die Repository-Variablen `MSSTORE_IDENTITY_NAME`,
+   `MSSTORE_PUBLISHER`, `MSSTORE_PUBLISHER_NAME`, `MSSTORE_DISPLAY_NAME` würden sie nur überschreiben
+   (nicht nötig).
 4. **Adressbuch-Dienst mit Meldefunktion einspielen** (Branch `meldungen` in `~/ap-adressbuch`,
    siehe Abschnitt unten) – Voraussetzung für Richtlinie 11.12 (Meldefunktion). Bis dahin öffnet
    „Melden“ eine vorbereitete E-Mail an AP Services.
@@ -71,9 +75,11 @@ Bildschirmfotos: Artefakt `windows-pruefung-<version>`; Pakete: Artefakt `msix-<
 
 ## Einreichen (je Version)
 
-1. Artefakt `msix-<version>` des Workflow-Laufs herunterladen, entpacken.
+1. Artefakt `msix-<version>` des Workflow-Laufs herunterladen, entpacken. Hochgeladen wird nur
+   `AP-Rechnungstool-Pro-Store-<version>.msix` (unsigniert – der Store signiert). Das Paket
+   `…-WACK-nicht-hochladen.msix` (nur für die Prüfung selbst signiert) ist nicht im Artefakt.
 2. Partner Center → App → **Neue Einreichung** (Texte: `docs/store-eintrag/STORE-EINTRAG.md`):
-   - **Pakete:** `AP-Rechnungstool-Store-<version>.msix`.
+   - **Pakete:** `AP-Rechnungstool-Pro-Store-<version>.msix`.
    - **Preise und Verfügbarkeit:** kostenlos; Märkte: nur Deutschland (Verkauf der Lizenzen nur an
      Unternehmer mit Sitz in Deutschland).
    - **Eigenschaften:** Kategorie „Business“ / „Geschäft“; Datenschutzrichtlinie
@@ -110,7 +116,7 @@ Moderation danach auf dem Server (mit dem DATA_DIR des Dienstes):
 
 1. `AP-Rechnungstool-Testzertifikat.cer` doppelklicken → Zertifikat installieren → **Lokaler
    Computer** → Speicher „**Vertrauenswürdige Personen**“.
-2. `AP-Rechnungstool-Store-<version>-Test.msix` doppelklicken → Installieren.
+2. `AP-Rechnungstool-Pro-Store-<version>-Test.msix` doppelklicken → Installieren.
 3. Das Testpaket hat eine eigene Identität („AP-Handel (Testpaket)“) und verhält sich sonst wie die
    Store-Fassung (Datenordner `%USERPROFILE%\AP Rechnungstool`). Danach über Einstellungen → Apps
    wieder entfernen – die Daten bleiben stehen; das Zertifikat unter `certlm.msc` →

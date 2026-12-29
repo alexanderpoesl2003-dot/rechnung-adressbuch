@@ -45,6 +45,8 @@ if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $layout | Out-Null
 Copy-Item -Path (Join-Path $quelle '*') -Destination $layout -Recurse
 Copy-Item -Path (Join-Path $wurzel 'build/appx/Assets') -Destination $layout -Recurse
+# Hilfsprogramm des Website-Installers (NSIS, Rechteerhöhung) - im MSIX-Paket nutzlos
+Remove-Item (Join-Path $layout 'resources/elevate.exe') -ErrorAction SilentlyContinue
 
 $erweiterungen = ''
 if ($Art -eq 'test') {

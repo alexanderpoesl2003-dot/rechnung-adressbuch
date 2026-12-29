@@ -287,11 +287,16 @@ jobs:
           if (-not (Test-Path $bericht)) { throw 'Kein WACK-Bericht erzeugt' }
           [xml] $x = Get-Content $bericht
           Write-Host "Gesamtergebnis: $($x.REPORT.OVERALL_RESULT)"
-          foreach ($t in $x.SelectNodes('//TEST')) { Write-Host ("  {0,-8} {1}" -f $t.RESULT.'#cdata-section', $t.NAME) }
-          Copy-Item $bericht C:\selbsttest\wack-bericht-kopie.xml -ErrorAction SilentlyContinue
-          $fehler = $x.SelectNodes("//TEST[RESULT='FAIL']")
+          foreach ($t in $x.SelectNodes('//TEST')) { Write-Host ("  {0,-8} {1}{2}" -f $t.RESULT.'#cdata-section', $t.NAME, $(if ($t.OPTIONAL -eq 'TRUE') { ' (optional)' } else { '' })) }
+          # Optionale Tests (z. B. „Blocked executables“: findet Zeichenfolgen wie „cmd“ in den
+          # Electron/Chromium-Dateien) sind Hinweise; sie verhindern laut WACK das Gesamtergebnis nicht.
+          foreach ($t in $x.SelectNodes("//TEST[RESULT='FAIL' and @OPTIONAL='TRUE']")) {
+              $n = @($t.MESSAGES.MESSAGE).Count
+              Write-Host "::warning::WACK (optional): $($t.NAME) - $n Hinweise, Einzelheiten im Bericht"
+          }
+          $fehler = $x.SelectNodes("//TEST[RESULT='FAIL' and not(@OPTIONAL='TRUE')]")
           foreach ($t in $fehler) { Write-Host "::error::WACK: $($t.NAME) - $($t.MESSAGES.InnerText)" }
-          if ($fehler.Count -gt 0) { exit 1 }
+          if ($fehler.Count -gt 0 -or $x.REPORT.OVERALL_RESULT -ne 'PASS') { exit 1 }
 
       - name: '8. Sicherheitsprüfung der Abhängigkeiten (npm audit)'
         if: always()
@@ -313,7 +318,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-pruefung-${{ steps.v.outputs.version }}
-          path: C:\selbsttest
+          path: |
+            C:\selbsttest
+            !C:\selbsttest\test-schluessel.json
           if-no-files-found: warn
 
       - name: Pakete hochladen
