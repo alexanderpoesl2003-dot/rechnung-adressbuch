@@ -9,6 +9,11 @@ const { migriereSmtpPasswortFallsNoetig } = require('./services/rechnung-versand
 const { autoBackupFallsFaelligAusfuehren } = require('./services/auto-backup');
 const { hintergrundAbgleich } = require('./services/lizenz');
 const chat = require('./services/chat');
+const { istStoreVersion } = require('./datenablage');
+
+// Die Microsoft-Store-Fassung heißt „AP Rechnungstool Pro“ (reservierter Name im Partner Center);
+// die Direktdownload-Fassungen behalten „AP Rechnungstool“.
+const APP_NAME = istStoreVersion() ? 'AP Rechnungstool Pro' : 'AP Rechnungstool';
 
 let mainWindow = null;
 
@@ -37,7 +42,7 @@ function createWindow() {
         height: 800,
         minWidth: 900,
         minHeight: 600,
-        title: 'AP Rechnungstool',
+        title: APP_NAME,
         icon: path.join(__dirname, '..', '..', 'assets', 'icons', 'icon.png'),
         autoHideMenuBar: true,
         webPreferences: {
@@ -48,6 +53,8 @@ function createWindow() {
     });
 
     Menu.setApplicationMenu(null);
+    // <title> der Seite würde den Fenstertitel sonst überschreiben
+    mainWindow.on('page-title-updated', (event) => event.preventDefault());
 
     // Bugfix "Rechtsklick geht nicht (Einfügen)": Electron bringt anders als
     // ein normaler Browser KEIN eingebautes Rechtsklick-Kontextmenü mit (auch
@@ -91,7 +98,7 @@ async function chatAbholen() {
         if (!mainWindow.isFocused() && Notification.isSupported()) {
             // Nur der Absender, nie der Inhalt (könnte vertraulich sein)
             const text = neu.support ? 'Neue Antwort vom Support' : `Neue Nachricht von ${neu.chat[0].von}`;
-            const hinweis = new Notification({ title: 'AP Rechnungstool', body: anzahl > 1 ? `${text} (+${anzahl - 1})` : text });
+            const hinweis = new Notification({ title: APP_NAME, body: anzahl > 1 ? `${text} (+${anzahl - 1})` : text });
             hinweis.on('click', () => {
                 mainWindow.show();
                 mainWindow.focus();

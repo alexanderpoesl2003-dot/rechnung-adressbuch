@@ -13,12 +13,16 @@
 #      Sicherung/Wiederherstellung, Nur-Lese-Modus, exklusive Sperre
 #   4. Deinstallation: Daten bleiben; Neuinstallation: Daten und Lizenz wieder da
 #   5. Website-Installer: stille Installation, Start, Deinstallation ohne Datenverlust
-#   6. Windows App Certification Kit (Microsoft-Zertifizierungstests) am Testpaket
+#   6. Store-Paket mit der offiziellen Identität (nur für die Prüfung selbst signiert): Paketfamilienname
+#      wie im Partner Center, Installation, Start „AP Rechnungstool Pro“, Deinstallation
+#   7. Windows App Certification Kit (Microsoft-Zertifizierungstests) an genau diesem Store-Paket
+#   8. Sicherheitsprüfung der Abhängigkeiten (npm audit)
+# Zusätzlich (Job „macos“): Testsuite und App-Bau unter macOS, damit die Mac-Fassung mitgeprüft wird.
 #
-# Artefakt „msix-<version>“: AP-Rechnungstool-Store-<version>.msix (im Partner Center hochladen,
+# Artefakt „msix-<version>“: AP-Rechnungstool-Pro-Store-<version>.msix (im Partner Center hochladen,
 # der Store signiert), …-Test.msix + Testzertifikat zum Ausprobieren, Website-Installer.
-# Die Store-Identität kommt aus den Repository-Variablen MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
-# MSSTORE_PUBLISHER_NAME (Partner Center → Produktidentität). Ohne sie entsteht nur ein Probepaket.
+# Die Store-Identität steht in build/appx/store-identitaet.json (Partner Center → Produktidentität);
+# Repository-Variablen MSSTORE_* überschreiben sie nur, wenn gesetzt.
 name: 'Windows: bauen und prüfen'
 
 on:
@@ -83,6 +87,9 @@ jobs:
           MSSTORE_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art store
 
+      - name: MSIX für das Windows App Certification Kit (Store-Paket, nur für die Prüfung signiert)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art wack
+
       - name: MSIX zum Testen (selbst signiert, mit Selbsttest)
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/msix-bauen.ps1 -Art test
 
@@ -92,6 +99,19 @@ jobs:
           $ErrorActionPreference = 'Stop'
           if (Test-Path 'dist/msix/layout-store/resources/app/selbsttest') { throw 'Selbsttest im Store-Paket!' }
           if (Select-String -Path 'dist/msix/layout-store/AppxManifest.xml' -Pattern 'unvirtualizedResources|appExecutionAlias' -Quiet) { throw 'Store-Manifest enthält Testbestandteile' }
+          $soll = Get-Content build/appx/store-identitaet.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          [xml] $m = Get-Content 'dist/msix/layout-store/AppxManifest.xml' -Encoding UTF8
+          if ($m.Package.Identity.Name -ne $soll.identityName) { throw "Identity/Name falsch: $($m.Package.Identity.Name)" }
+          if ($m.Package.Identity.Publisher -ne $soll.publisher) { throw "Identity/Publisher falsch: $($m.Package.Identity.Publisher)" }
+          if ($m.Package.Properties.PublisherDisplayName -ne $soll.publisherDisplayName) { throw "PublisherDisplayName falsch: $($m.Package.Properties.PublisherDisplayName)" }
+          if ($m.Package.Properties.DisplayName -ne $soll.produktname) { throw "DisplayName falsch: $($m.Package.Properties.DisplayName)" }
+          $caps = @($m.Package.Capabilities.ChildNodes | ForEach-Object { $_.Name })
+          Write-Host "Fähigkeiten: $($caps -join ', ')"
+          if (Compare-Object $caps @('internetClient', 'runFullTrust')) { throw 'Unerwartete Fähigkeiten im Store-Manifest' }
+          $a = Compare-Object (Get-ChildItem dist/msix/layout-store -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path dist/msix/layout-store).Path.Length) }) `
+                              (Get-ChildItem dist/msix/layout-wack -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path dist/msix/layout-wack).Path.Length) })
+          if ($a) { $a | Format-Table | Out-String | Write-Host; throw 'WACK-Paket weicht inhaltlich vom Store-Paket ab' }
+          if ((Get-FileHash dist/msix/layout-store/AppxManifest.xml).Hash -ne (Get-FileHash dist/msix/layout-wack/AppxManifest.xml).Hash) { throw 'Manifest des WACK-Pakets weicht ab' }
           Get-Content 'dist/msix/layout-store/AppxManifest.xml'
 
       - name: '2. Selbsttest Direktdownload-Fassung (ohne Paket)'
@@ -204,7 +224,34 @@ jobs:
           if (-not $nachher -or $nachher -ne $vorher) { throw 'Daten bei der Deinstallation verändert oder gelöscht' }
           Write-Host "Deinstalliert, Daten unverändert: $db"
 
-      - name: '6. Windows App Certification Kit (Microsoft-Zertifizierungstests)'
+      - name: '6. Store-Paket mit offizieller Identität installieren, starten, deinstallieren'
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          . scripts/selbsttest/windows-hilfen.ps1
+          $soll = Get-Content build/appx/store-identitaet.json -Raw -Encoding UTF8 | ConvertFrom-Json
+          Import-Certificate -FilePath dist/msix/WACK-Zertifikat.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $msix = Get-ChildItem dist/msix -Filter '*-WACK-nicht-hochladen.msix' | Select-Object -First 1
+          Add-AppxPackage -Path $msix.FullName
+          $p = Get-AppxPackage -Name $soll.identityName
+          Write-Host "Installiert: $($p.PackageFullName) | Familie: $($p.PackageFamilyName) | Herausgeber: $($p.PublisherId)"
+          if ($p.PackageFamilyName -ne $soll.packageFamilyName) { throw "Paketfamilienname $($p.PackageFamilyName) passt nicht zum Partner Center ($($p.PackageFamilyName) <> $($soll.packageFamilyName))" }
+          $db = "$env:USERPROFILE\AP Rechnungstool\rechnung-adressbuch.sqlite"
+          $vorher = Datei-Hash $db
+          Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!APRechnungstool"
+          $fenster = Fenster-Abwarten 'AP Rechnungstool' 60
+          Start-Sleep -Seconds 8
+          Foto '4-store-offizielle-identitaet'
+          $titel = $fenster[0].MainWindowTitle
+          Write-Host "Fenster: '$titel'"
+          if ($titel -ne $soll.produktname) { throw "Fenstertitel '$titel' statt '$($soll.produktname)'" }
+          Programm-Beenden 'AP Rechnungstool'
+          Remove-AppxPackage -Package $p.PackageFullName
+          if (Get-AppxPackage -Name $soll.identityName) { throw 'Deinstallation fehlgeschlagen' }
+          if ((Datei-Hash $db) -ne $vorher -and $vorher) { Write-Host 'Hinweis: Datenbank wurde beim Start geöffnet (WAL-Abgleich), Inhalt siehe Selbsttests' }
+          if (-not (Test-Path $db)) { throw 'Daten nach Deinstallation weg!' }
+
+      - name: '7. Windows App Certification Kit (Microsoft-Zertifizierungstests)'
         timeout-minutes: 30
         shell: powershell
         run: |
@@ -212,7 +259,9 @@ jobs:
           $appcert = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit' -Filter appcert.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $appcert) { Write-Host '::warning::Windows App Certification Kit auf diesem Rechner nicht vorhanden'; exit 0 }
           Get-AppxPackage -Name 'APHandel.APRechnungstool.Test' | Remove-AppxPackage
-          $msix = Get-ChildItem dist/msix -Filter '*-Test.msix' | Select-Object -First 1
+          # geprüft wird das Store-Paket selbst (gleicher Inhalt und gleiche Identität wie der Upload)
+          $msix = Get-ChildItem dist/msix -Filter '*-WACK-nicht-hochladen.msix' | Select-Object -First 1
+          Write-Host "WACK prüft: $($msix.Name)"
           $bericht = 'C:\selbsttest\wack-bericht.xml'
           & $appcert.FullName reset
           & $appcert.FullName test -appxpackagepath $msix.FullName -reportoutputpath $bericht
@@ -220,9 +269,24 @@ jobs:
           [xml] $x = Get-Content $bericht
           Write-Host "Gesamtergebnis: $($x.REPORT.OVERALL_RESULT)"
           foreach ($t in $x.SelectNodes('//TEST')) { Write-Host ("  {0,-8} {1}" -f $t.RESULT.'#cdata-section', $t.NAME) }
+          Copy-Item $bericht C:\selbsttest\wack-bericht-kopie.xml -ErrorAction SilentlyContinue
           $fehler = $x.SelectNodes("//TEST[RESULT='FAIL']")
           foreach ($t in $fehler) { Write-Host "::error::WACK: $($t.NAME) - $($t.MESSAGES.InnerText)" }
           if ($fehler.Count -gt 0) { exit 1 }
+
+      - name: '8. Sicherheitsprüfung der Abhängigkeiten (npm audit)'
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /c/selbsttest
+          npm audit --omit=dev > /c/selbsttest/npm-audit-laufzeit.txt 2>&1; echo "Laufzeit-Abhängigkeiten: exit $?"
+          npm audit > /c/selbsttest/npm-audit-alle.txt 2>&1; echo "alle Abhängigkeiten: exit $?"
+          cat /c/selbsttest/npm-audit-laufzeit.txt
+          echo '--- inkl. Entwicklungswerkzeuge ---'
+          cat /c/selbsttest/npm-audit-alle.txt
+          if grep -qiE '(high|critical)' /c/selbsttest/npm-audit-laufzeit.txt && ! grep -q 'found 0 vulnerabilities' /c/selbsttest/npm-audit-laufzeit.txt; then
+            echo '::error::Hohe oder kritische Lücke in einer Laufzeit-Abhängigkeit'; exit 1
+          fi
 
       - name: Prüfergebnisse hochladen
         if: always()
@@ -240,4 +304,48 @@ jobs:
             dist/msix/*.msix
             dist/msix/*.cer
             dist/AP-Rechnungstool-Setup-*.exe
+            !dist/msix/*WACK*
           if-no-files-found: error
+
+  macos:
+    # Mac-Fassung mitprüfen (Testsuite, App-Bau, Datenbankmodul für Intel). Nichts wird veröffentlicht.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Testsuite unter macOS (mit E-Rechnungsprüfung)
+        env:
+          AP_TESTS_STRENG: '1'
+        run: npm test -- --werkzeuge-laden
+      - name: App bauen (ohne Signatur, wie die Website-Fassung)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --x64 --publish never
+      - name: Datenbankmodul ist für Intel (x64) enthalten
+        run: |
+          datei=$(find dist -path '*AP Rechnungstool.app*' -path '*better-sqlite3*' -name '*.node' | head -1)
+          echo "$datei"; file "$datei"
+          file "$datei" | grep -q x86_64
+      - name: Oberflächentest mit der fertigen Mac-App (Playwright)
+        timeout-minutes: 15
+        run: |
+          app=$(find dist -maxdepth 3 -name 'AP Rechnungstool.app' | head -1)
+          AP_APP_EXE="$app/Contents/MacOS/AP Rechnungstool" AP_BILDER="$RUNNER_TEMP/mac-bilder" npm run test:oberflaeche
+      - name: Bildschirmfotos hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-pruefung
+          path: ${{ runner.temp }}/mac-bilder
+          if-no-files-found: warn

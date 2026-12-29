@@ -1,0 +1,9 @@
+{
+  "_hinweis": "Offizielle Produktidentität aus dem Microsoft Partner Center (Produktverwaltung → Produktidentität), übernommen am 29.12.2026. Nicht ändern - sonst lehnt das Partner Center das Paket ab. Repository-Variablen MSSTORE_* überschreiben diese Werte nur, wenn sie gesetzt sind.",
+  "produktname": "AP Rechnungstool Pro",
+  "identityName": "AlexanderPsl.APRechnungstoolPro",
+  "publisher": "CN=C8FD5AD4-995E-431D-BDDC-763C558E7113",
+  "publisherDisplayName": "Alexander Pösl",
+  "packageFamilyName": "AlexanderPsl.APRechnungstoolPro_26dm7cqmp5v4m",
+  "storeId": "9N1WH0TW5W74"
+}
