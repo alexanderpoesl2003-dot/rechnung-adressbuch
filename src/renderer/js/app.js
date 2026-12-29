@@ -55,6 +55,11 @@ function initialisiereGlobaleSuche() {
 
 window.addEventListener('hashchange', router);
 window.addEventListener('DOMContentLoaded', async () => {
+    window.api.app.name().then((name) => {
+        // Store-Fassung: „AP Rechnungstool Pro“
+        const titel = document.querySelector('.sidebar-title');
+        if (titel && name) titel.textContent = name;
+    }).catch(() => {});
     initialisiereGlobaleSuche();
     await pruefeLizenzGate();
     await pruefeLoginGate();

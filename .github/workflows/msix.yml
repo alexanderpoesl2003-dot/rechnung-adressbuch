@@ -79,6 +79,25 @@ jobs:
           AP_BILDER: C:\selbsttest\bilder\oberflaeche
         run: npm run test:oberflaeche
 
+      - name: 'Store-Screenshots (fertige App im Store-Modus, erfundene Beispieldaten)'
+        # Vor den Selbsttests, damit noch keine Direktdownload-Daten existieren (kein Übernahmeangebot).
+        # Ein Ordner namens WindowsApps im Pfad schaltet die App in den Store-Modus (Name „Pro“,
+        # Datenordner im Benutzerordner); USERPROFILE zeigt auf einen Beispielbenutzer.
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = 'C:\bilder\WindowsApps\AP Rechnungstool Pro'
+          New-Item -ItemType Directory -Force (Split-Path $app) | Out-Null
+          Copy-Item -Recurse dist/win-unpacked $app
+          New-Item -ItemType Directory -Force 'C:\Users\Musterhof' | Out-Null
+          $env:USERPROFILE = 'C:\Users\Musterhof'
+          $env:AP_APP_EXE = "$app\AP Rechnungstool.exe"
+          node scripts/store-bilder.js C:\selbsttest\store-bilder
+          if ($LASTEXITCODE -ne 0) { throw "store-bilder.js: $LASTEXITCODE" }
+          Remove-Item -Recurse -Force 'C:\Users\Musterhof\AP Rechnungstool' -ErrorAction SilentlyContinue
+
       - name: MSIX für den Store
         env:
           MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
@@ -278,6 +297,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e   # npm audit meldet Funde mit Exitcode 1 - ausgewertet wird unten
           mkdir -p /c/selbsttest
           npm audit --omit=dev > /c/selbsttest/npm-audit-laufzeit.txt 2>&1; echo "Laufzeit-Abhängigkeiten: exit $?"
           npm audit > /c/selbsttest/npm-audit-alle.txt 2>&1; echo "alle Abhängigkeiten: exit $?"

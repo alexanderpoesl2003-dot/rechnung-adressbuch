@@ -98,7 +98,8 @@ test('Einstellungen → Datenspeicherort zeigt den aktuellen Ordner und die Wech
     await fenster.evaluate(() => { window.location.hash = '#/einstellungen?bereich=datenablage'; });
     const ordner = fenster.locator('#datenablage-ordner');
     await ordner.waitFor({ timeout: 15000 });
-    assert.strictEqual(path.resolve(await ordner.innerText()), path.resolve(DATEN));
+    // realpath: unter macOS ist /var ein Verweis auf /private/var
+    assert.strictEqual(fs.realpathSync(await ordner.innerText()), fs.realpathSync(DATEN));
     assert.ok(await fenster.locator('#btn-datenablage-wechseln').isVisible());
     await fenster.locator('#einstellungen-datenablage').scrollIntoViewIfNeeded();
     await foto('3-einstellungen-datenspeicherort');

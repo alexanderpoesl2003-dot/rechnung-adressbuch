@@ -77,6 +77,17 @@ test('Store: Standardordner außerhalb von AppData; Erkennung auch über den Win
     alsDirekt();
 });
 
+test('Anzeigename: Store-Fassung „AP Rechnungstool Pro“, Direktdownload bleibt „AP Rechnungstool“', () => {
+    alsStore();
+    assert.strictEqual(datenablage.appName(), 'AP Rechnungstool Pro');
+    alsDirekt();
+    assert.strictEqual(datenablage.appName(), 'AP Rechnungstool');
+    const identitaet = JSON.parse(fs.readFileSync(path.join(WURZEL, 'build/appx/store-identitaet.json'), 'utf8'));
+    alsStore();
+    assert.strictEqual(datenablage.appName(), identitaet.produktname, 'gleicher Name wie im Partner Center reserviert');
+    alsDirekt();
+});
+
 test('Ordnerprüfung: AppData in der Store-Fassung ausgeschlossen, Hinweise für Cloud und Netzlaufwerk', () => {
     alsStore();
     assert.deepStrictEqual(datenablage.ordnerPruefen(path.join(pfade.appData, 'irgendwas')), ['appdata']);

@@ -356,6 +356,7 @@ function registerIpcHandlers() {
 
     // App-Info
     handle('app:version', () => app.getVersion());
+    handle('app:name', () => datenablage.appName());
     handle('app:checkForUpdates', () => checkForUpdatesManuell());
 
     // Rechnung bezahlt / Offene-Posten

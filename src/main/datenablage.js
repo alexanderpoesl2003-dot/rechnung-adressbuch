@@ -46,6 +46,12 @@ function istStoreVersion() {
     return umgebung.windowsStore() || /[\\/]WindowsApps[\\/]/i.test(umgebung.execPath());
 }
 
+// Anzeigename: Die Microsoft-Store-Fassung heißt „AP Rechnungstool Pro“ (reservierter Name im Partner
+// Center), die Direktdownload-Fassungen behalten „AP Rechnungstool“.
+function appName() {
+    return istStoreVersion() ? 'AP Rechnungstool Pro' : 'AP Rechnungstool';
+}
+
 function edition() {
     return istStoreVersion() ? 'store' : 'direkt';
 }
@@ -313,6 +319,7 @@ module.exports = {
     DB_DATEI,
     HINWEISTEXTE,
     istStoreVersion,
+    appName,
     edition,
     ankerOrdner,
     datenOrdner,

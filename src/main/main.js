@@ -9,11 +9,9 @@ const { migriereSmtpPasswortFallsNoetig } = require('./services/rechnung-versand
 const { autoBackupFallsFaelligAusfuehren } = require('./services/auto-backup');
 const { hintergrundAbgleich } = require('./services/lizenz');
 const chat = require('./services/chat');
-const { istStoreVersion } = require('./datenablage');
+const { appName } = require('./datenablage');
 
-// Die Microsoft-Store-Fassung heißt „AP Rechnungstool Pro“ (reservierter Name im Partner Center);
-// die Direktdownload-Fassungen behalten „AP Rechnungstool“.
-const APP_NAME = istStoreVersion() ? 'AP Rechnungstool Pro' : 'AP Rechnungstool';
+const APP_NAME = appName();
 
 let mainWindow = null;
 

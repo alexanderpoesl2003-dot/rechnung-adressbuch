@@ -51,7 +51,8 @@ beforeEach(() => {
 });
 
 test('Öffentliche Schlüssel im Programm unverändert - bereits verkaufte Lizenzen bleiben gültig', () => {
-    const quelle = fs.readFileSync(path.join(W, 'src/main/services/lizenz.js'), 'utf8');
+    // Zeilenenden vereinheitlichen (Git kann unter Windows CRLF auschecken)
+    const quelle = fs.readFileSync(path.join(W, 'src/main/services/lizenz.js'), 'utf8').replace(/\r\n/g, '\n');
     const pem = (name) => quelle.match(new RegExp(`const ${name} = \`([^\`]+)\``))[1];
     const kurz = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
     // Werte zum Stand 0.9.2 (Lizenzen seit 14.09.2026, Aktivierung seit 0.6.0)

@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('api', {
     app: {
         vollversion: () => invoke('app:vollversion'),
         version: () => invoke('app:version'),
+        name: () => invoke('app:name'),
         checkForUpdates: () => invoke('app:checkForUpdates'),
         neustart: () => invoke('app:neustart')
     },
